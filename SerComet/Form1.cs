@@ -360,7 +360,7 @@ namespace UartSlTest
             // title row: everything else moves down by one row (40 px)
             foreach (Control c in Controls) c.Top += 60;
             {
-                const string titleText = "FILE TRANSFER TOOL FOR PC AND SHARP POCKET COMPUTERS";
+                const string titleText = "SERIAL FILE TRANSFER PROGRAM FOR POCKET COMPUTERS";
                 var titleFont = new Font("Segoe UI", 11F, FontStyle.Bold);
                 Size ts = TextRenderer.MeasureText(titleText, titleFont);
                 int x0 = (ClientSize.Width - (32 + 8 + ts.Width)) / 2 - 22;
@@ -3495,7 +3495,7 @@ int removed, kept, cut; List<string> moved;
             using (var br = new LinearGradientBrush(r, Color.FromArgb(14, 38, 72), Color.FromArgb(30, 70, 120), LinearGradientMode.Horizontal))
                 g.FillRectangle(br, r);
 
-            int pcx = Width * 22 / 100, kx = Width * 78 / 100, top = 12;
+            int pcx = Width * 22 / 100 - 15, kx = Width * 78 / 100 + 15, top = 12;          // the PC 15 dots to the left edge, the pocket computer 15 dots to the right edge
 
             // PC
             FillRound(g, Color.FromArgb(214, 208, 190), pcx - 48, top, 96, 70, 8);
@@ -3529,10 +3529,10 @@ int removed, kept, cut; List<string> moved;
             }
             Arrow(g, ax1, ax2, top + 44, true, Sending, Blink, FlashWhite, PortOpen);
             Arrow(g, ax1, ax2, top + 74, false, Receiving, Blink, FlashWhite, PortOpen);
-            Color ok = PortOpen ? Color.FromArgb(70, 220, 90) : Color.FromArgb(90, 90, 100);
-            Led(g, ok, mid - 18, top + 96);
-            Led(g, ok, mid, top + 96);
-            Led(g, Sending || Receiving ? Color.FromArgb(240, 60, 50) : Color.FromArgb(90, 90, 100), mid + 18, top + 96);
+            // the state under the arrows: DISCONNECTED (grey like the case of the PC), LISTENING (yellow), RECORDING (green like the PC on the screen), TRANSMITTING (red)
+            string state = Receiving ? "RECORDING" : Sending ? "TRANSMITTING" : PortOpen ? "LISTENING" : "DISCONNECTED";
+            Color stateColor = Receiving ? Color.FromArgb(90, 230, 120) : Sending ? Color.FromArgb(240, 60, 50) : PortOpen ? Color.FromArgb(255, 215, 0) : Color.FromArgb(214, 208, 190);
+            using (var f = new Font("Segoe UI", 10.5F, FontStyle.Bold)) Text(g, state, f, stateColor, mid, top + 97);
         }
     }
 
@@ -3637,7 +3637,7 @@ int removed, kept, cut; List<string> moved;
 
             Controls.Add(new PictureBox { Image = Icons.Comet(72), SizeMode = PictureBoxSizeMode.AutoSize, Left = (W - 72) / 2, Top = 16 });
             AddLine("SerComet " + AppInfo.Version, 100, new Font("Segoe UI", 16F, FontStyle.Bold), Color.FromArgb(30, 70, 120));
-            AddLine("File transfer tool for PC and Sharp pocket computers", 138, new Font("Segoe UI", 10F, FontStyle.Bold), Color.Black);
+            AddLine("Serial file transfer program for pocket computers", 138, new Font("Segoe UI", 10F, FontStyle.Bold), Color.Black);
             AddLine("Author: Alex Matczewski F4VTS", 168, new Font("Segoe UI", 9.5F, FontStyle.Bold), Color.Black);
             AddLine("Copyright \u00A9 2026", 190, new Font("Segoe UI", 9.5F, FontStyle.Bold), Color.Black);
             AddLine("Free for personal, non-commercial and educational use.", 218, new Font("Segoe UI", 9F, FontStyle.Bold), Color.Black);

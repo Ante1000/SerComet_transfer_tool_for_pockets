@@ -1,8 +1,8 @@
-![SerComet: a Sharp pocket computer talking to a PC](img/imag1.jpg)
+![SerComet: a pocket computer talking to a PC](img/imag1.jpg)
 
 # <img src="img/sercomet_icon.png" alt="" width="40" align="top"> SerComet
 
-**File transfer tool for PC and Sharp pocket computers.** A small Windows program (version 1.6) that sends and receives BASIC programs
+**Serial file transfer program for pocket computers.** A small Windows program (version 1.6) that sends and receives BASIC programs
 between a PC and a pocket computer through a serial port (a USB-UART / USB-RS232 adapter), with a few helpers around it: the
 Saver/Loader programs for the Sharp PC-1500 and PC-1600, a built-in BASIC tokenizer / detokenizer, a terminal and a log.
 
