@@ -1,6 +1,6 @@
 ![SerComet: a pocket computer talking to a PC](img/imag1.jpg)
 
-# <img src="img/sercomet_icon.png" alt="" width="40" align="top"> SerComet
+# <img src="img/sercomet_icon.png" alt="" width="40" align="top"> SerComet - FILE TRANSFER TOOL FOR POCKET COMPUTERS AND MUCH MORE!
 
 **Serial file transfer program for pocket computers.** A small Windows program that sends and receives BASIC programs
 between a PC and a pocket computer through a serial port (a USB-UART or USB-RS232 adapter). It also features a built-in BASIC tokenizer / detokenizer,
