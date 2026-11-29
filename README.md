@@ -41,13 +41,15 @@ If SerComet saves you time, click the picture to buy the author a coffee.
 |---|---|
 | [`SerComet/`](SerComet) | The Windows program: C# WinForms source (.NET Framework 4.7.2): `Form1.cs`, `Form1.Designer.cs`, `Program.cs`, `SerComet.ico` |
 | [`Saver-Loader/PC-1500/`](Saver-Loader/PC-1500) | **Software UART = Saver/Loader for the PC-1500(A)**: LOAD and SAVE of BASIC programs through the software UART, 4800 bps: LH5801 source, BASIC installers for the PC-1500 with a RAM module and for the PC-1500A (the code survives `NEW0`), tape recordings (WAV), simulator test |
-| [`Saver-Loader/PC1600_experimental/`](Saver-Loader/PC1600_experimental) | **Saver/Loader for the PC-1600**: Z-80 source, BASIC installer (1200 to 19200 bps), emulator test, test programs |
+| [`Saver-Loader/PC-1600/`](Saver-Loader/PC-1600) | **Saver/Loader for the PC-1600**: Z-80 source, BASIC installer (1200 to 19200 bps), emulator test, test programs |
+| [`Arduino_X07_bridge/`](Arduino_X07_bridge) | Arduino Pro Mini sketch: the inverting bridge between the Canon X07 and the PC |
+| [`SerComet/archive/`](SerComet/archive) | Source of earlier versions of SerComet (v1.5, v1.6 before the Canon X07) |
 | [`img/`](img) | Pictures |
 
 The Software UART Saver/Loaders are small machine-language routines that a short BASIC installer puts into a reserved part of the pocket computer's RAM. After that,
 `CALL` sends the program in memory to SerComet and another `CALL` loads one from it. On the PC-1500A the routines survive `NEW0`. The machine-language programs are based on the software UART of
 [UART7.3 for the PC-1500](https://github.com/Ante1000/Sharp_PC-1500_Software_UART) and
-[UART1600 for the PC-1600](https://github.com/Ante1000/sharp_pc-1600_software_uart).
+[UART1600 for the PC-1600](https://github.com/Ante1000/Sharp_PC-1600_Software_UART).
 
 ## Building the program
 
