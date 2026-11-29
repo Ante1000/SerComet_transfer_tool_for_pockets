@@ -1355,7 +1355,9 @@ namespace UartSlTest
             // Abort during a transmission; the caption Clear Log (empties the log) comes back 300 ms after the transmission has ended or was aborted
             if (sending || receiving || tx) { lastAbortActive = Environment.TickCount; if (btnAbort.Text != "Abort") btnAbort.Text = "Abort"; }
             else if (btnAbort.Text != "Clear Log" && unchecked(Environment.TickCount - lastAbortActive) >= 300) btnAbort.Text = "Clear Log";
-            bool changed = banner.Receiving != receiving || banner.Sending != tx;
+            bool rec = rxStartLogged;                              // "Start receiving program data" was logged: a file is being recorded
+            bool changed = banner.Receiving != receiving || banner.Sending != tx || banner.Recording != rec;
+            banner.Recording = rec;
             banner.Receiving = receiving;
             banner.Sending = tx;
             if (!(receiving || tx)) { if (changed || banner.Blink) { banner.Blink = false; banner.Invalidate(); } }
@@ -3095,7 +3097,7 @@ int removed, kept, cut; List<string> moved;
     // Banner: PC <-> PC-1600
     public class BannerPanel : Panel
     {
-        public bool PortOpen, Sending, Receiving, Blink, FlashWhite;   // Blink toggles ~5x per second while data flows
+        public bool PortOpen, Sending, Receiving, Recording, Blink, FlashWhite;   // Blink toggles ~5x per second while data flows
         Bitmap cometImg;
         public string ModelName = "Sharp PC-1600";
         public int Prof = 1;                  // the profile (see NProf in Form1): the Sharp (other) models have their own pictures
@@ -3530,8 +3532,8 @@ int removed, kept, cut; List<string> moved;
             Arrow(g, ax1, ax2, top + 44, true, Sending, Blink, FlashWhite, PortOpen);
             Arrow(g, ax1, ax2, top + 74, false, Receiving, Blink, FlashWhite, PortOpen);
             // the state under the arrows: DISCONNECTED (grey like the case of the PC), LISTENING (yellow), RECORDING (green like the PC on the screen), TRANSMITTING (red)
-            string state = Receiving ? "RECORDING" : Sending ? "TRANSMITTING" : PortOpen ? "LISTENING" : "DISCONNECTED";
-            Color stateColor = Receiving ? Color.FromArgb(255, 215, 0 ) : Sending ? Color.FromArgb(240, 60, 50) : PortOpen ? Color.FromArgb(90, 230, 120) : Color.FromArgb(214, 208, 190);
+            string state = Recording ? "RECORDING" : Receiving ? "RECEIVING" : Sending ? "TRANSMITTING" : PortOpen ? "LISTENING" : "DISCONNECTED";
+            Color stateColor = Recording ? Color.FromArgb(255, 150, 30) : Receiving ? Color.FromArgb(255, 240, 150) : Sending ? Color.FromArgb(240, 60, 50) : PortOpen ? Color.FromArgb(90, 230, 120) : Color.FromArgb(214, 208, 190);
             using (var f = new Font("Segoe UI", 10.5F, FontStyle.Bold)) Text(g, state, f, stateColor, mid, top + 97);
         }
     }
