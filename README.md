@@ -11,7 +11,7 @@ For the Sharp PC-1500(A) it provides a simple and reliable way of transferring f
 Free for personal, non-commercial and educational use ([PolyForm Noncommercial License 1.0.0](LICENSE.md)).
 
 <a href="https://www.buymeacoffee.com/Alex_F4VTS"><img src="img/buymeacoffe58x58.jpg" width="58" alt="Buy me a coffee" title="Buy me a coffee" align="left"></a>
-If SerComet saves you time, click the picture to buy the author a coffee.
+If SerComet saves you time and you like it, click please the picture to buy the author a coffee.
 <br clear="left">
 
 ## What it does
