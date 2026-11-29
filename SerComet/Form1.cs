@@ -3531,7 +3531,7 @@ int removed, kept, cut; List<string> moved;
             Arrow(g, ax1, ax2, top + 74, false, Receiving, Blink, FlashWhite, PortOpen);
             // the state under the arrows: DISCONNECTED (grey like the case of the PC), LISTENING (yellow), RECORDING (green like the PC on the screen), TRANSMITTING (red)
             string state = Receiving ? "RECORDING" : Sending ? "TRANSMITTING" : PortOpen ? "LISTENING" : "DISCONNECTED";
-            Color stateColor = Receiving ? Color.FromArgb(90, 230, 120) : Sending ? Color.FromArgb(240, 60, 50) : PortOpen ? Color.FromArgb(255, 215, 0) : Color.FromArgb(214, 208, 190);
+            Color stateColor = Receiving ? Color.FromArgb(255, 215, 0 ) : Sending ? Color.FromArgb(240, 60, 50) : PortOpen ? Color.FromArgb(90, 230, 120) : Color.FromArgb(214, 208, 190);
             using (var f = new Font("Segoe UI", 10.5F, FontStyle.Bold)) Text(g, state, f, stateColor, mid, top + 97);
         }
     }
