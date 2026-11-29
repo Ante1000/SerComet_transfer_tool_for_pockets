@@ -6,7 +6,7 @@
 between a PC and a pocket computer through a serial port (a USB-UART or USB-RS232 adapter). It also features a built-in BASIC tokenizer / detokenizer,
 a program editor, a BASIC checker and repair tool, a renumber utility, a compare tool, a terminal and a log. It can also convert BASIC files to audio files (WAV)
 for transferring programs to pocket computers through their tape (audio) connectors.
-For the Sharp PC-1500(A) it provides a simple and reliable way of transferring files through a software serial port (instead of the tape).
+For the Sharp PC-1500 and PC-1600 it provides a simple and reliable way of transferring files through a software serial port (instead of the tape).
 
 Free for personal, non-commercial and educational use ([PolyForm Noncommercial License 1.0.0](LICENSE.md)).
 
@@ -17,7 +17,7 @@ If SerComet saves you time and you like it, click please the picture to buy the 
 ## What it does
 
 - **Send and receive BASIC programs** through a UART (serial) cable with many models of pocket computers (Sharp, Casio, Canon, TRS-80 / NEC and others).
-- **Software serial port for the Sharp PC-1500(A)**: a fast and convenient way of transferring files. No hardware modification is needed; you only load a machine-language program into a special part of the PC-1500A memory, which then communicates with the PC in the UART standard.
+- **Software serial port for the Sharp PC-1500(A) and PC-1600**: a fast and convenient way of transferring files. No hardware modification is needed; you only load a machine-language program into a special part of the PC-1500A memory, which then communicates with the PC in the UART standard.
 - **View, Edit, Delete, Rename, Check Basic, Repair, Renumber, Remove REM**: practical functions for handling BASIC programs.
 - **Check Basic**: a basic check of a listing for a chosen machine (line numbers, repeated numbers, GOTO / GOSUB targets, characters, line length, quotation marks and parentheses, keywords, FOR / NEXT, the program size against the free memory of the PC-1500A / PC-1600 ...). The keyword lists of the PC-1500 and PC-1600 are exact. The rules follow the chosen machine model.
 - **Edit / Repair**: a small editor for BASIC text with a **Repair** for the rules of the chosen machine: empty lines, bad REM lines, incorrect colons (after the line number, doubled, at the end of a line), characters that are not allowed, lines without a number, too long lines, lowercase letters in commands, sorting and repeated line numbers.
