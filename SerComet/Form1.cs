@@ -168,7 +168,7 @@ namespace UartSlTest
                 bool hi = (de.State & DrawItemState.Selected) != 0 && (de.State & DrawItemState.ComboBoxEdit) == 0;
                 bool bad = EolSuspect(de.Index);
                 de.DrawBackground();
-                Color c = bad ? (hi ? Color.FromArgb(255, 170, 170) : Color.Red) : de.ForeColor;
+                Color c = bad ? (hi ? Color.FromArgb(255, 170, 170) : Color.Red) : Ce158 ? Color.Black : de.ForeColor;      // CE-158(X): CR is fixed and black
                 TextRenderer.DrawText(de.Graphics, (string)comboEol.Items[de.Index], de.Font, de.Bounds, c, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 de.DrawFocusRectangle();
             };
@@ -534,8 +534,11 @@ namespace UartSlTest
             comboSharp.Enabled = nm == 2;
             radioSoft.Enabled = nm == 0;          // Software Serial: PC-1500 only (blocked for the PC-1600 for the time being)
             radioRs.Enabled = nm != 2 && nm != 3 && nm != 6;       // the Canon X07: TTL-UART only
-            radioSio.Enabled = nm == 2 || nm == 3 || nm == 5 || nm == 6;
-            radioRs.Text = nm == 0 ? "CE-158(X)" : "RS-232 serial";          // the RS-232 mode of the PC-1500 is the CE-158(X) interface
+            radioSio.Enabled = nm == 0 || nm == 2 || nm == 3 || nm == 5 || nm == 6;
+            radioRs.Text = nm == 0 ? "CE-158" : "RS-232 serial";             // the PC-1500: the two interfaces CE-158 and CE-158X instead of RS-232 / TTL-UART
+            radioSio.Text = nm == 0 ? "CE-158X" : "TTL-UART";
+            tips.SetToolTip(radioRs, nm == 0 ? "PC-1500 with the CE-158 interface (RS-232C): text transfer, 50 to 2400 baud (2400 is the default)." : "Classic RS-232 text transfer, like a terminal program. The baud rate is selectable.");
+            tips.SetToolTip(radioSio, nm == 0 ? "PC-1500 with the modern CE-158X interface (soigeneris.com): text transfer, 300 to 38400 baud (19200 is the default)." : "TTL-UART SIO text transfer through the 15-pin connector. The baud rate is selectable.");
             comboEol.Invalidate();
             banner.ModelName = ModelCaptions[prof];
             banner.Model = nm;
@@ -603,14 +606,19 @@ namespace UartSlTest
                 return "Other Sharp pocket computer with the 15-pin connector (TTL-UART SIO via a USB/COM adapter). Tokenization and tape format is not supported.\r\n" +
                        "Sending Basic program to PC: SAVE to the serial device of the computer (see its manual); the received text is saved as .bas.\r\n" +
                        "Receiving from PC: LOAD from the serial device (SerComet: Send). Text transfer (.bas).";
-            if (radioSio.Checked)
+            if (radioSio.Checked && curModel != 0)
                 return "Compatible: PC-1350, PC-1360, PC-1450..75, PC-E500..650, PC-U6000, PC-2500 (15-pin, TTL-UART SIO via a USB/COM adapter).\r\n" +
                        "Sending Basic program to PC: PC-1350 / PC-1360: OPEN \"1200,N,8,1,A,C,&1A\", then SAVE. PC-E500(S): OPEN \"9600,N,8,1,A,L,&H1A,N,N\" : CLOSE, then SAVE [\"name\"[,A]] (on COM the program is always sent as ASCII text).\r\n" +
                        "Receiving from PC: the same OPEN, then LOAD (SerComet: Send). Text transfer (.bas).";
-            if (radio1500.Checked && radioRs.Checked)
-                return "Serial transfer via the CE-158 or the modern CE-158X interface. The settings are chosen for it (flow control None, CR line end, 2 ms inter-character delay, 300 ms end-of-line delay).\r\n" +
-                       "PC-1500 with CE-158(X): SETCOM 2400,8,N,1 (set the same baud rate in SerComet).\r\n" +
-                       "Sending Basic program to PC: see the manual of the CE-158(X) (the output device and CSAVE a); the received text is saved as .bas.\r\n" +
+            if (radio1500.Checked && CeKind == 2)
+                return "Serial transfer via the modern CE-158X interface. The settings are chosen for it (flow control None, CR line end, 2 ms inter-character delay, 300 ms end-of-line delay).\r\n" +
+                       "PC-1500 with CE-158X: SETCOM 19200,8,N,1; flow control off, line delay 300 ms (set the same baud rate in SerComet; 300 to 38400 baud).\r\n" +
+                       "Sending Basic program to PC: see the manual of the CE-158X (the output device and CSAVE a); the received text is saved as .bas.\r\n" +
+                       "Receiving from PC: SETDEV CI, then CLOADa (SerComet: Send). Text transfer (.bas).";
+            if (radio1500.Checked && CeKind == 1)
+                return "Serial transfer via the CE-158 interface. The settings are chosen for it (flow control None, CR line end, 2 ms inter-character delay, 300 ms end-of-line delay).\r\n" +
+                       "PC-1500 with CE-158: SETCOM 2400,8,N,1; flow control off, line delay 300 ms (set the same baud rate in SerComet; 50 to 2400 baud).\r\n" +
+                       "Sending Basic program to PC: see the manual of the CE-158 (the output device and CSAVE a); the received text is saved as .bas.\r\n" +
                        "Receiving from PC: SETDEV CI, then CLOADa (SerComet: Send). Text transfer (.bas).";
             if (radio1500.Checked)
                 return "Software UART: you need to upload first from tape the SAVER-LOADER file: sl1500_pc1500a.wav (PC-1500A) or sl1500_pc1500.wav (PC-1500 with a RAM module). This machine program enables serial communication via the 60-pin connector. " +
@@ -675,8 +683,10 @@ namespace UartSlTest
             new ModelCfg { Mode = 1, Delay = DefaultDelay(9600, 5) },                                        // other UART
             new ModelCfg { Mode = 2, Baud = "4800", Delay = 100, Eol = 0, Eof = true } };                   // Canon X07: CR only (CR+LF made two line ends), 100 ms after a line, "EOF" = the line EXEC &HEE33
         int curModel = -1, startModel = 1;
-        bool Ce158 { get { return radio1500.Checked && radioRs.Checked; } }       // PC-1500 through the CE-158(X) interface (the RS-232 mode of the PC-1500)
-        bool ceWas;                                                                // the CE-158(X) settings have been applied (the 300 ms delay is set once, when the mode is entered)
+        // PC-1500 through the CE-158 (radio "CE-158", the RS-232 mode) or the CE-158X (radio "CE-158X", the TTL-UART radio): 0 none, 1 CE-158, 2 CE-158X
+        int CeKind { get { return !radio1500.Checked ? 0 : radioSio.Checked ? 2 : radioRs.Checked ? 1 : 0; } }
+        bool Ce158 { get { return CeKind != 0; } }
+        int ceWas;                                                                 // the kind whose settings have been applied (the baud rate and the 300 ms delay are set when the kind changes)
         const int Ce158CharGapMs = 2;                                              // CE-158(X): pause between two characters when sending (ms)
         string startPort;
         static readonly string[] ModelNames = { "PC-1500", "PC-1600", "PC-1350", "PC-1360", "PC-E500", "PC-E500S", "PC-1450", "Sharp other", "FX-850/870", "TRS-80", "UART Other", "Canon X07" };
@@ -719,10 +729,10 @@ namespace UartSlTest
             int m = GroupOf(prof);
             var c = cfg[prof];
             if (m == 1 && c.Mode == 0) { c.Mode = 1; c.Baud = "4800"; }      // PC-1600: the Software Serial is blocked; RS-232 at 4800 bps is the default
-            if (m == 2 || m == 3 || m == 6 || (m == 5 && c.Mode == 2)) radioSio.Checked = true;
+            if (m == 2 || m == 3 || m == 6 || (m == 5 && c.Mode == 2) || (m == 0 && c.Mode == 2)) radioSio.Checked = true;
             else if (m == 4 || m == 5 || c.Mode == 1) radioRs.Checked = true;
             else radioSoft.Checked = true;
-            savedBaud = Array.IndexOf(TextBaudsFor(m), c.Baud) >= 0 ? c.Baud : (m == 3 ? "4800" : m == 6 ? "4800" : "9600");
+            savedBaud = Array.IndexOf(TextBaudsFor(m), c.Baud) >= 0 ? c.Baud : (m == 3 ? "4800" : m == 6 ? "4800" : m == 0 && CeKind == 1 ? "2400" : m == 0 && CeKind == 2 ? "19200" : "9600");
             savedSoftBaud = Array.IndexOf(SoftBauds, c.SoftBaud) >= 0 ? c.SoftBaud : "9600";
             numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, c.Delay));
             comboEol.SelectedIndex = c.Eol >= 0 && c.Eol < 3 ? c.Eol : 1;
@@ -730,7 +740,7 @@ namespace UartSlTest
             chkEof.Checked = c.Eof;
             chkAuto.Checked = c.Auto;
             chkSkipRem.Checked = c.Skip;
-            ceWas = false;                          // UpdateMode (called after this) sets the CE-158(X) values again
+            ceWas = CeKind;                         // the saved baud rate and delay of this computer are kept
         }
 
         void LoadSettings()
@@ -906,7 +916,9 @@ namespace UartSlTest
         static readonly string[] FxBauds = { "300", "600", "1200", "2400", "4800" };      // Casio FX-850P / 870P: BASIC offers 150 to 4800 bps
         static readonly string[] UartBauds = { "300", "600", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200" };   // UART Other: up to 115200
         static readonly string[] X07Bauds = { "300", "600", "1200", "2400", "4800" };      // Canon X07: 300 to 4800 bps, 4800 is the default
-        static string[] TextBaudsFor(int m) { return m == 3 ? FxBauds : m == 5 ? UartBauds : m == 6 ? X07Bauds : TextBauds; }
+        static readonly string[] Ce158Bauds = { "50", "100", "110", "200", "300", "600", "1200", "2400" };            // CE-158: 50 to 2400, 2400 is the default
+        static readonly string[] Ce158XBauds = { "300", "600", "1200", "2400", "4800", "9600", "19200", "38400" };    // CE-158X: 300 to 38400, 19200 is the default
+        string[] TextBaudsFor(int m) { return m == 0 && CeKind == 1 ? Ce158Bauds : m == 0 && CeKind == 2 ? Ce158XBauds : m == 3 ? FxBauds : m == 5 ? UartBauds : m == 6 ? X07Bauds : TextBauds; }
 
         // the combo has all the speeds for the text modes and the five speeds of the SL installer for the Software UART
         void FillBaud(string[] list)
@@ -932,18 +944,23 @@ namespace UartSlTest
             rs232 = radioRs.Checked || radioSio.Checked;
             bool softEdit = !rs232 && !radio1500.Checked;                  // Software UART of the PC-1600: the speed can be chosen
             numDelay.Enabled = comboEol.Enabled = comboFlow.Enabled = chkEof.Enabled = rs232;
-            bool ce = Ce158;
-            if (ce)
+            int ce = CeKind;
+            if (ce != 0)
             {
-                // CE-158(X): the settings that suit the interface: flow control None, CR as the line end (both fixed), 300 ms after a line (set once,
-                // can be changed) and 2 ms between the characters when sending (fixed, not shown)
+                // CE-158 / CE-158X: the settings that suit the interface: flow control None, CR as the line end (both fixed), 300 ms after a line (can be
+                // changed) and 2 ms between the characters when sending (fixed, not shown). The baud rate and the delay are set when the interface is chosen.
                 comboFlow.SelectedIndex = 0;
                 comboEol.SelectedIndex = 0;
                 comboFlow.Enabled = comboEol.Enabled = false;
-                if (!ceWas) numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, 300));
+                if (ce != ceWas)
+                {
+                    numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, 300));
+                    savedBaud = ce == 2 ? "19200" : "2400";
+                }
             }
             ceWas = ce;
-            banner.Ce158 = ce;
+            banner.Ce = ce;
+            comboEol.Invalidate();
             banner.Invalidate();
             btnTerminal.Enabled = rs232 && port != null && port.IsOpen;                       // the Terminal needs an open port
             chkAuto.Enabled = !rs232 || curModel == 6 || curModel == 3;          // Canon X07: "Auto token" = the tokenized stream for LOAD "COM:"; Casio: the WAV is the tokenized program (on) or an ASCII file (off)
@@ -1040,7 +1057,7 @@ namespace UartSlTest
         bool fileMenuOpen;
         // CR alone or LF alone as the line end is a wrong choice for the Sharp (15-pin, PC-1500, PC-1600) and the Casio, which expect CR+LF;
         // the TRS-80 / NEC (CR is their default) and the other UART computers can use any of them
-        bool EolSuspect(int idx) { return (idx == 0 || idx == 2) && curModel >= 0 && curModel <= 3; }
+        bool EolSuspect(int idx) { return (idx == 0 || idx == 2) && curModel >= 0 && curModel <= 3 && !Ce158; }
 
         int lastLockNote = Environment.TickCount - 10000;
         string sendingPath;                 // the file being sent (its row in the list is red)
@@ -3133,7 +3150,7 @@ int removed, kept, cut; List<string> moved;
     // Banner: PC <-> PC-1600
     public class BannerPanel : Panel
     {
-        public bool Ce158;                    // the PC-1500 with the CE-158(X) interface: a red box on its left side
+        public int Ce;                        // the PC-1500 with the CE-158 (1: a grey box on its left side) or the CE-158X (2: a red box)
         public bool PortOpen, Sending, Receiving, Recording, Blink, FlashWhite;   // Blink toggles ~5x per second while data flows
         Bitmap cometImg;
         public string ModelName = "Sharp PC-1600";
@@ -3181,17 +3198,32 @@ int removed, kept, cut; List<string> moved;
             using (var b = new SolidBrush(c)) g.FillEllipse(b, cx - 5, y, 10, 10);
         }
 
-        // CE-158(X): the red interface box on the left side of the PC-1500 (drawn before the computer, which covers its right edge); kx = the centre of the PC-1500
-        static void DrawCe158(Graphics g, int kx, int top)
+        // CE-158 (grey, a small black slide switch at the bottom left) and CE-158X (red, "soigeneris.com" in two lines): the interface box on the left side of the
+        // PC-1500 (drawn before the computer, which covers its right edge); kx = the centre of the PC-1500
+        static void DrawCe158(Graphics g, int kx, int top, int kind)
         {
             float bl = kx - 60;                                                              // left edge of the body of the PC-1500 (scaled 0.7)
-            FillRound(g, Color.FromArgb(110, 18, 16), bl - 44, top + 30, 50, 50, 5);       // shadow
-            FillRound(g, Color.FromArgb(206, 38, 34), bl - 46, top + 27, 50, 50, 5);       // the red case
-            using (var b = new SolidBrush(Color.FromArgb(232, 92, 84))) g.FillRectangle(b, bl - 43, top + 29, 44, 3);                   // light edge
+            Color body = kind == 2 ? Color.FromArgb(206, 38, 34) : Color.FromArgb(176, 176, 180);
+            Color shadow = kind == 2 ? Color.FromArgb(110, 18, 16) : Color.FromArgb(104, 104, 110);
+            Color edge = kind == 2 ? Color.FromArgb(232, 92, 84) : Color.FromArgb(214, 214, 218);
+            FillRound(g, shadow, bl - 44, top + 30, 50, 50, 5);
+            FillRound(g, body, bl - 46, top + 27, 50, 50, 5);
+            using (var b = new SolidBrush(edge)) g.FillRectangle(b, bl - 43, top + 29, 44, 3);                                       // light edge
             using (var b = new SolidBrush(Color.FromArgb(60, 60, 64))) g.FillRectangle(b, bl - 51, top + 38, 6, 28);                  // the connector of the RS-232 cable
             using (var b = new SolidBrush(Color.FromArgb(150, 150, 156))) for (int i = 0; i < 5; i++) g.FillRectangle(b, bl - 50, top + 41 + i * 5, 4, 3);   // its pins
-            using (var b = new SolidBrush(Color.FromArgb(150, 24, 22))) { g.FillRectangle(b, bl - 38, top + 58, 30, 2); g.FillRectangle(b, bl - 38, top + 63, 30, 2); }   // slits
-            using (var f = new Font("Arial", 6.5F, FontStyle.Bold)) Text(g, "CE-158X", f, Color.White, bl - 21, top + 40);
+            if (kind == 2)
+            {
+                using (var f = new Font("Arial", 5.5F, FontStyle.Bold))
+                {
+                    Text(g, "soigeneris", f, Color.White, bl - 21, top + 40);
+                    Text(g, ".com", f, Color.White, bl - 21, top + 50);
+                }
+            }
+            else
+            {
+                using (var b = new SolidBrush(Color.FromArgb(20, 20, 22))) g.FillRectangle(b, bl - 42, top + 66, 14, 7);              // the small slide switch
+                using (var b = new SolidBrush(Color.FromArgb(200, 200, 204))) g.FillRectangle(b, bl - 41, top + 67, 5, 5);            // its slider
+            }
         }
 
         // Sharp PC-1500: light body, a brown band over the whole width with a narrow one-line display and the logo,
@@ -3559,9 +3591,9 @@ int removed, kept, cut; List<string> moved;
                 for (int i = 0; i < 10; i++) { g.FillRectangle(b, pcx - 50 + i * 10, top + 84, 7, 3); g.FillRectangle(b, pcx - 48 + i * 10, top + 89, 7, 3); }
 
             // the PC-1500 with the CE-158(X): the red box on the left side makes the picture longer, so the computer is moved to the right (the arrows stay where they were)
-            bool ce = Ce158 && Model == 0;
+            bool ce = Ce != 0 && Model == 0;
             int kxd = ce ? kx + 24 : kx;
-            if (ce) DrawCe158(g, kxd, top);
+            if (ce) DrawCe158(g, kxd, top, Ce);
             if (Model == 0) DrawPc1500(g, kxd, top);
             else if (Model == 2 && (Prof == 2 || Prof == 3)) DrawPc1360(g, kx, top);
             else if (Model == 2 && Prof == 6) DrawPc1450(g, kx, top);
@@ -3576,7 +3608,7 @@ int removed, kept, cut; List<string> moved;
             using (var f = new Font("Segoe UI", 9F))
             {
                 Text(g, "Windows PC", f, Color.White, pcx, top + 100);
-                if (ce) Text(g, "CE-158(X) + PC-1500", f, Color.White, kxd - 21, top + 100);
+                if (ce) Text(g, Ce == 2 ? "CE-158X + PC-1500" : "CE-158 + PC-1500", f, Color.White, kxd - 21, top + 100);
                 else Text(g, ModelName, f, Color.White, kx, top + 100);
             }
 
