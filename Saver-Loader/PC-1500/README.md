@@ -1,7 +1,7 @@
 # Saver/Loader for the Sharp PC-1500 and PC-1500A, 4800 bps
 
 LOAD and SAVE of BASIC programs through the software UART (8N1, fixed 4800 bps; TX = PC7 pin 10, RX = PB2 pin 27 or PB0 pin 9, TTL levels),
-for SerComet (target PC-1500, Software Serial). The routines work directly in the program memory.
+for SerComet (target PC-1500, Software Serial). The routines work directly in the program memory. It is lost by `NEW0` followed by a program (without `NEW &nnnn`), by `NEW 256`, by a faulty `POKE` and when the batteries are out.
 
 | File | Contents |
 |---|---|
@@ -41,16 +41,14 @@ overwrite the code with the first lines, so **after every `NEW0` the command `NE
 | 16 KB CE-161 / 32 KB RAM from `&0000` | `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
 | other modules | `PEEK &7863` * 256 | RAM start + `&300` | + `&100` | + `&200` |
 
-The installer prints the values for your machine.
+## Using
 
 1. PRO mode: `NEW0`, `NEW &nnnn` from the table (if you do not know it, load the installer and `RUN` it: it stops with `NEW &nnnn IN PRO!`; give that `NEW &nnnn` and load the installer again).
 2. Enter (or `CLOAD` the tape `SL1500`) the installer, `RUN`. ENTER for RX on PB2 (`0` for PB0). It shows INSTALLING..., then `SL1500 READY 4800 PB2` (or PB0), the two calls and `AFTER NEW0: NEW &nnnn`.
    Then `NEW`: the routines stay (a plain `NEW` keeps the start of the BASIC).
-3. **Save**: `CALL` SAVE (RUN mode). `X=0 : CALL &4200,X` gives X = 1 when done.
-4. **Load**: `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. `X=0 : CALL &4100,X`: 1 = loaded, 2 = checksum error, 3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty.
+3. **Saving programs to Windows PC**: `CALL` SAVE (RUN mode). 
+4. **Load programs from Windows PC**: `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. 
 
-The BASIC variables are allocated from the top of the RAM downwards; the code is at the bottom, below the BASIC program, so neither the program nor the variables can reach it.
-It is lost by `NEW0` followed by a program (without `NEW &nnnn`), by `NEW 256`, by a faulty `POKE` and when the batteries are out.
 
 ## Archive
 
