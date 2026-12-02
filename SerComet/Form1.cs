@@ -612,12 +612,12 @@ namespace UartSlTest
                        "Receiving from PC: the same OPEN, then LOAD (SerComet: Send). Text transfer (.bas).";
             if (radio1500.Checked && CeKind == 2)
                 return "Serial transfer via the modern CE-158X interface. The settings are chosen for it (flow control None, CR line end, 2 ms inter-character delay, 300 ms end-of-line delay).\r\n" +
-                       "PC-1500 with CE-158X: SETCOM 19200,8,N,1; flow control off, line delay 300 ms (set the same baud rate in SerComet; 300 to 38400 baud).\r\n" +
+                       "PC-1500 with CE-158X: SETCOM 19200,8,N,1 (set the same baud rate in SerComet; 300 to 38400 baud).\r\n" +
                        "Sending Basic program to PC: see the manual of the CE-158X (the output device and CSAVE a); the received text is saved as .bas.\r\n" +
                        "Receiving from PC: SETDEV CI, then CLOADa (SerComet: Send). Text transfer (.bas).";
             if (radio1500.Checked && CeKind == 1)
                 return "Serial transfer via the CE-158 interface. The settings are chosen for it (flow control None, CR line end, 2 ms inter-character delay, 300 ms end-of-line delay).\r\n" +
-                       "PC-1500 with CE-158: SETCOM 2400,8,N,1; flow control off, line delay 300 ms (set the same baud rate in SerComet; 50 to 2400 baud).\r\n" +
+                       "PC-1500 with CE-158: SETCOM 2400,8,N,1 (set the same baud rate in SerComet; 50 to 2400 baud).\r\n" +
                        "Sending Basic program to PC: see the manual of the CE-158 (the output device and CSAVE a); the received text is saved as .bas.\r\n" +
                        "Receiving from PC: SETDEV CI, then CLOADa (SerComet: Send). Text transfer (.bas).";
             if (radio1500.Checked)
