@@ -20,9 +20,9 @@ The PC-1500A has 1 KB of RAM for machine language programs at `&7C00`-`&7FFF`.
 2. ENTER for RX on PB2 (`0` for PB0). It checks that `&7FFF` is a RAM of its own (writes the complement and checks that `&7BFF` does not change; on a PC-1500 without A it stops with
    `NO ML RAM AT &7C00`), POKEs 312 bytes, reads back every byte (`ML RAM WRITE ERROR`) and checks the sum of the DATA. Then it shows `SL1500 READY 4800 PB2` (or PB0),
    `LOAD CALL &7C10 NEW 1ST`, `SAVE CALL &7D00` and `SURVIVES NEW AND NEW0`.
-3. **Save** (PC-1500A to SerComet): `CALL &7D00` (RUN mode). `X=0 : CALL &7D00,X` gives X = 1 when done.
-4. **Load** (SerComet to the PC-1500A): `NEW`, `CALL &7C10`, then Send in SerComet within 30 s. `X=0 : CALL &7C10,X`: 1 = loaded, 2 = checksum error,
-   3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty.
+3. **Save** (PC-1500A to SerComet): `CALL &7D00` (RUN mode). (TEST:`X=0 : CALL &7D00,X` gives X = 1 when done.)
+4. **Load** (SerComet to the PC-1500A): `NEW`, `CALL &7C10`, then Send in SerComet within 30 s. (TEST: `X=0 : CALL &7C10,X`: 1 = loaded, 2 = checksum error,
+   3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty.)
 
 The code stays after `NEW`, `NEW0`, `NEW &n` and after switching the machine off (it is lost with `ALL RESET` or when the batteries are out; keep the tape).
 The BASIC memory is not reduced.
