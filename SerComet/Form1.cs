@@ -3206,23 +3206,23 @@ int removed, kept, cut; List<string> moved;
             Color body = kind == 2 ? Color.FromArgb(206, 38, 34) : Color.FromArgb(176, 176, 180);
             Color shadow = kind == 2 ? Color.FromArgb(110, 18, 16) : Color.FromArgb(104, 104, 110);
             Color edge = kind == 2 ? Color.FromArgb(232, 92, 84) : Color.FromArgb(214, 214, 218);
-            FillRound(g, shadow, bl - 44, top + 30, 50, 50, 5);
-            FillRound(g, body, bl - 46, top + 27, 50, 50, 5);
-            using (var b = new SolidBrush(edge)) g.FillRectangle(b, bl - 43, top + 29, 44, 3);                                       // light edge
-            using (var b = new SolidBrush(Color.FromArgb(60, 60, 64))) g.FillRectangle(b, bl - 51, top + 38, 6, 28);                  // the connector of the RS-232 cable
-            using (var b = new SolidBrush(Color.FromArgb(150, 150, 156))) for (int i = 0; i < 5; i++) g.FillRectangle(b, bl - 50, top + 41 + i * 5, 4, 3);   // its pins
+            FillRound(g, shadow, bl - 54, top + 30, 60, 50, 5);
+            FillRound(g, body, bl - 56, top + 27, 60, 50, 5);
+            using (var b = new SolidBrush(edge)) g.FillRectangle(b, bl - 53, top + 29, 54, 3);                                       // light edge
+            using (var b = new SolidBrush(Color.FromArgb(60, 60, 64))) g.FillRectangle(b, bl - 61, top + 38, 6, 28);                  // the connector of the RS-232 cable
+            using (var b = new SolidBrush(Color.FromArgb(150, 150, 156))) for (int i = 0; i < 5; i++) g.FillRectangle(b, bl - 60, top + 41 + i * 5, 4, 3);   // its pins
             if (kind == 2)
             {
-                using (var f = new Font("Arial", 5.5F, FontStyle.Bold))
+                using (var f = new Font("Arial", 6.3F, FontStyle.Bold))
                 {
-                    Text(g, "soigeneris", f, Color.White, bl - 21, top + 40);
-                    Text(g, ".com", f, Color.White, bl - 21, top + 50);
+                    Text(g, "soigeneris", f, Color.White, bl - 26, top + 40);
+                    Text(g, ".com", f, Color.White, bl - 26, top + 51);
                 }
             }
             else
             {
-                using (var b = new SolidBrush(Color.FromArgb(20, 20, 22))) g.FillRectangle(b, bl - 42, top + 66, 14, 7);              // the small slide switch
-                using (var b = new SolidBrush(Color.FromArgb(200, 200, 204))) g.FillRectangle(b, bl - 41, top + 67, 5, 5);            // its slider
+                using (var b = new SolidBrush(Color.FromArgb(20, 20, 22))) g.FillRectangle(b, bl - 52, top + 66, 14, 7);              // the small slide switch
+                using (var b = new SolidBrush(Color.FromArgb(200, 200, 204))) g.FillRectangle(b, bl - 51, top + 67, 5, 5);            // its slider
             }
         }
 
@@ -3592,7 +3592,7 @@ int removed, kept, cut; List<string> moved;
 
             // the PC-1500 with the CE-158(X): the red box on the left side makes the picture longer, so the computer is moved to the right (the arrows stay where they were)
             bool ce = Ce != 0 && Model == 0;
-            int kxd = ce ? kx + 24 : kx;
+            int kxd = ce ? kx + 34 : kx;
             if (ce) DrawCe158(g, kxd, top, Ce);
             if (Model == 0) DrawPc1500(g, kxd, top);
             else if (Model == 2 && (Prof == 2 || Prof == 3)) DrawPc1360(g, kx, top);
@@ -3608,7 +3608,7 @@ int removed, kept, cut; List<string> moved;
             using (var f = new Font("Segoe UI", 9F))
             {
                 Text(g, "Windows PC", f, Color.White, pcx, top + 100);
-                if (ce) Text(g, Ce == 2 ? "CE-158X + PC-1500" : "CE-158 + PC-1500", f, Color.White, kxd - 21, top + 100);
+                if (ce) Text(g, Ce == 2 ? "CE-158X + PC-1500" : "CE-158 + PC-1500", f, Color.White, kxd - 28, top + 100);
                 else Text(g, ModelName, f, Color.White, kx, top + 100);
             }
 
