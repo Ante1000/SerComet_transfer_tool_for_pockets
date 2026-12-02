@@ -414,7 +414,7 @@ namespace UartSlTest
             radioX07.CheckedChanged += delegate { if (radioX07.Checked) SetTarget(); };
             radioTrs.CheckedChanged += delegate { if (radioTrs.Checked) SetTarget(); };
             radioUart.CheckedChanged += delegate { if (radioUart.Checked) SetTarget(); };
-            comboBaud.SelectedIndexChanged += delegate { if (comboBaud.Enabled && comboBaud.SelectedItem != null) { if (rs232) { savedBaud = (string)comboBaud.SelectedItem; numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, DefaultDelay(int.Parse(savedBaud), curModel))); } else savedSoftBaud = (string)comboBaud.SelectedItem; lblHint.Text = HintText(); } ApplyBaud(); };
+            comboBaud.SelectedIndexChanged += delegate { if (comboBaud.Enabled && comboBaud.SelectedItem != null) { if (rs232) { savedBaud = (string)comboBaud.SelectedItem; if (!Ce158) numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, DefaultDelay(int.Parse(savedBaud), curModel))); } else savedSoftBaud = (string)comboBaud.SelectedItem; lblHint.Text = HintText(); } ApplyBaud(); };
             btnBrowse.Click += delegate
             {
                 using (var d = new FolderBrowserDialog())
@@ -535,7 +535,7 @@ namespace UartSlTest
             radioSoft.Enabled = nm == 0;          // Software Serial: PC-1500 only (blocked for the PC-1600 for the time being)
             radioRs.Enabled = nm != 2 && nm != 3 && nm != 6;       // the Canon X07: TTL-UART only
             radioSio.Enabled = nm == 2 || nm == 3 || nm == 5 || nm == 6;
-            radioRs.Text = "RS-232 serial";
+            radioRs.Text = nm == 0 ? "CE-158(X)" : "RS-232 serial";          // the RS-232 mode of the PC-1500 is the CE-158(X) interface
             comboEol.Invalidate();
             banner.ModelName = ModelCaptions[prof];
             banner.Model = nm;
@@ -608,7 +608,8 @@ namespace UartSlTest
                        "Sending Basic program to PC: PC-1350 / PC-1360: OPEN \"1200,N,8,1,A,C,&1A\", then SAVE. PC-E500(S): OPEN \"9600,N,8,1,A,L,&H1A,N,N\" : CLOSE, then SAVE [\"name\"[,A]] (on COM the program is always sent as ASCII text).\r\n" +
                        "Receiving from PC: the same OPEN, then LOAD (SerComet: Send). Text transfer (.bas).";
             if (radio1500.Checked && radioRs.Checked)
-                return "PC-1500 with CE-158(X): SETCOM 2400,8,N,1 (set the same baud rate in SerComet).\r\n" +
+                return "Serial transfer via the CE-158 or the modern CE-158X interface. The settings are chosen for it (flow control None, CR line end, 2 ms inter-character delay, 300 ms end-of-line delay).\r\n" +
+                       "PC-1500 with CE-158(X): SETCOM 2400,8,N,1 (set the same baud rate in SerComet).\r\n" +
                        "Sending Basic program to PC: see the manual of the CE-158(X) (the output device and CSAVE a); the received text is saved as .bas.\r\n" +
                        "Receiving from PC: SETDEV CI, then CLOADa (SerComet: Send). Text transfer (.bas).";
             if (radio1500.Checked)
@@ -674,6 +675,9 @@ namespace UartSlTest
             new ModelCfg { Mode = 1, Delay = DefaultDelay(9600, 5) },                                        // other UART
             new ModelCfg { Mode = 2, Baud = "4800", Delay = 100, Eol = 0, Eof = true } };                   // Canon X07: CR only (CR+LF made two line ends), 100 ms after a line, "EOF" = the line EXEC &HEE33
         int curModel = -1, startModel = 1;
+        bool Ce158 { get { return radio1500.Checked && radioRs.Checked; } }       // PC-1500 through the CE-158(X) interface (the RS-232 mode of the PC-1500)
+        bool ceWas;                                                                // the CE-158(X) settings have been applied (the 300 ms delay is set once, when the mode is entered)
+        const int Ce158CharGapMs = 2;                                              // CE-158(X): pause between two characters when sending (ms)
         string startPort;
         static readonly string[] ModelNames = { "PC-1500", "PC-1600", "PC-1350", "PC-1360", "PC-E500", "PC-E500S", "PC-1450", "Sharp other", "FX-850/870", "TRS-80", "UART Other", "Canon X07" };
         static readonly string[] GroupNames = { "PC-1500", "PC-1600", "Other Sharp" };
@@ -726,6 +730,7 @@ namespace UartSlTest
             chkEof.Checked = c.Eof;
             chkAuto.Checked = c.Auto;
             chkSkipRem.Checked = c.Skip;
+            ceWas = false;                          // UpdateMode (called after this) sets the CE-158(X) values again
         }
 
         void LoadSettings()
@@ -927,6 +932,19 @@ namespace UartSlTest
             rs232 = radioRs.Checked || radioSio.Checked;
             bool softEdit = !rs232 && !radio1500.Checked;                  // Software UART of the PC-1600: the speed can be chosen
             numDelay.Enabled = comboEol.Enabled = comboFlow.Enabled = chkEof.Enabled = rs232;
+            bool ce = Ce158;
+            if (ce)
+            {
+                // CE-158(X): the settings that suit the interface: flow control None, CR as the line end (both fixed), 300 ms after a line (set once,
+                // can be changed) and 2 ms between the characters when sending (fixed, not shown)
+                comboFlow.SelectedIndex = 0;
+                comboEol.SelectedIndex = 0;
+                comboFlow.Enabled = comboEol.Enabled = false;
+                if (!ceWas) numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, 300));
+            }
+            ceWas = ce;
+            banner.Ce158 = ce;
+            banner.Invalidate();
             btnTerminal.Enabled = rs232 && port != null && port.IsOpen;                       // the Terminal needs an open port
             chkAuto.Enabled = !rs232 || curModel == 6 || curModel == 3;          // Canon X07: "Auto token" = the tokenized stream for LOAD "COM:"; Casio: the WAV is the tokenized program (on) or an ASCII file (off)
             comboBaud.Enabled = false;                                      // (so that filling the list does not change the saved values)
@@ -2638,6 +2656,22 @@ int removed, kept, cut; List<string> moved;
             }
         }
 
+        // CE-158(X): the bytes one at a time with a pause (ms) after each, measured from the end of its transmission. The pause is a short busy wait,
+        // because Sleep has a step of about 15 ms.
+        void WriteSlow(SerialPort p, byte[] b, int gapMs)
+        {
+            var one = new byte[1];
+            var sw = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < b.Length && !abortRequested; i++)
+            {
+                one[0] = b[i];
+                p.Write(one, 0, 1);
+                while (p.BytesToWrite > 0 && !abortRequested) System.Threading.Thread.Sleep(0);
+                sw.Restart();
+                while (sw.Elapsed.TotalMilliseconds < gapMs && !abortRequested) { }
+            }
+        }
+
         async void SendFile(string path)
         {
             if (port == null || !port.IsOpen) { LogWarn("Open the port first."); return; }
@@ -2657,6 +2691,7 @@ int removed, kept, cut; List<string> moved;
             int delay = (int)numDelay.Value;
             bool eof = chkEof.Checked;
             bool dsrFlow = rs232 && comboFlow.SelectedIndex == 3;
+            int charGap = text && Ce158 ? Ce158CharGapMs : 0;                 // CE-158(X): a pause between the characters
             int eolIdx = comboEol.SelectedIndex;
             byte[] eol = eolIdx == 1 ? new byte[] { 13, 10 } : eolIdx == 2 ? new byte[] { 10 } : new byte[] { 13 };
             if (text)
@@ -2797,7 +2832,8 @@ int removed, kept, cut; List<string> moved;
                                         // DSR/DTR: wait (up to 10 s) while the Sharp does not hold DSR
                                         for (int w = 0; w < 10000 && !p.DsrHolding && !abortRequested; w += 10) System.Threading.Thread.Sleep(10);
                                     }
-                                    p.Write(line.ToArray(), 0, line.Count);
+                                    if (charGap > 0) WriteSlow(p, line.ToArray(), charGap);
+                                    else p.Write(line.ToArray(), 0, line.Count);
                                     line.Clear();
                                     while (p.BytesToWrite > 0 && !abortRequested) System.Threading.Thread.Sleep(5);
                                     report(100 * i / total);
@@ -3097,6 +3133,7 @@ int removed, kept, cut; List<string> moved;
     // Banner: PC <-> PC-1600
     public class BannerPanel : Panel
     {
+        public bool Ce158;                    // the PC-1500 with the CE-158(X) interface: a red box on its left side
         public bool PortOpen, Sending, Receiving, Recording, Blink, FlashWhite;   // Blink toggles ~5x per second while data flows
         Bitmap cometImg;
         public string ModelName = "Sharp PC-1600";
@@ -3142,6 +3179,19 @@ int removed, kept, cut; List<string> moved;
         static void Led(Graphics g, Color c, int cx, int y)
         {
             using (var b = new SolidBrush(c)) g.FillEllipse(b, cx - 5, y, 10, 10);
+        }
+
+        // CE-158(X): the red interface box on the left side of the PC-1500 (drawn before the computer, which covers its right edge); kx = the centre of the PC-1500
+        static void DrawCe158(Graphics g, int kx, int top)
+        {
+            float bl = kx - 60;                                                              // left edge of the body of the PC-1500 (scaled 0.7)
+            FillRound(g, Color.FromArgb(110, 18, 16), bl - 44, top + 30, 50, 50, 5);       // shadow
+            FillRound(g, Color.FromArgb(206, 38, 34), bl - 46, top + 27, 50, 50, 5);       // the red case
+            using (var b = new SolidBrush(Color.FromArgb(232, 92, 84))) g.FillRectangle(b, bl - 43, top + 29, 44, 3);                   // light edge
+            using (var b = new SolidBrush(Color.FromArgb(60, 60, 64))) g.FillRectangle(b, bl - 51, top + 38, 6, 28);                  // the connector of the RS-232 cable
+            using (var b = new SolidBrush(Color.FromArgb(150, 150, 156))) for (int i = 0; i < 5; i++) g.FillRectangle(b, bl - 50, top + 41 + i * 5, 4, 3);   // its pins
+            using (var b = new SolidBrush(Color.FromArgb(150, 24, 22))) { g.FillRectangle(b, bl - 38, top + 58, 30, 2); g.FillRectangle(b, bl - 38, top + 63, 30, 2); }   // slits
+            using (var f = new Font("Arial", 6.5F, FontStyle.Bold)) Text(g, "CE-158X", f, Color.White, bl - 21, top + 40);
         }
 
         // Sharp PC-1500: light body, a brown band over the whole width with a narrow one-line display and the logo,
@@ -3508,7 +3558,11 @@ int removed, kept, cut; List<string> moved;
             using (var b = new SolidBrush(Color.FromArgb(120, 115, 105)))
                 for (int i = 0; i < 10; i++) { g.FillRectangle(b, pcx - 50 + i * 10, top + 84, 7, 3); g.FillRectangle(b, pcx - 48 + i * 10, top + 89, 7, 3); }
 
-            if (Model == 0) DrawPc1500(g, kx, top);
+            // the PC-1500 with the CE-158(X): the red box on the left side makes the picture longer, so the computer is moved to the right (the arrows stay where they were)
+            bool ce = Ce158 && Model == 0;
+            int kxd = ce ? kx + 24 : kx;
+            if (ce) DrawCe158(g, kxd, top);
+            if (Model == 0) DrawPc1500(g, kxd, top);
             else if (Model == 2 && (Prof == 2 || Prof == 3)) DrawPc1360(g, kx, top);
             else if (Model == 2 && Prof == 6) DrawPc1450(g, kx, top);
             else if (Model == 2) DrawPc15pin(g, kx, top, "SHARP");
@@ -3519,7 +3573,12 @@ int removed, kept, cut; List<string> moved;
             else DrawPc1600(g, kx, top);
 
             // captions
-            using (var f = new Font("Segoe UI", 9F)) { Text(g, "Windows PC", f, Color.White, pcx, top + 100); Text(g, ModelName, f, Color.White, kx, top + 100); }
+            using (var f = new Font("Segoe UI", 9F))
+            {
+                Text(g, "Windows PC", f, Color.White, pcx, top + 100);
+                if (ce) Text(g, "CE-158(X) + PC-1500", f, Color.White, kxd - 21, top + 100);
+                else Text(g, ModelName, f, Color.White, kx, top + 100);
+            }
 
             // centre: title, arrows, LEDs
             int mid = Width / 2, ax1 = pcx + 70, ax2 = kx - 92;
