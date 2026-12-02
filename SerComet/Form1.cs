@@ -3150,6 +3150,18 @@ int removed, kept, cut; List<string> moved;
     // Banner: PC <-> PC-1600
     public class BannerPanel : Panel
     {
+        Rectangle linkRect = Rectangle.Empty;                 // "soigeneris.com" on the box of the CE-158X: a link to the page of the maker
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Cursor = !linkRect.IsEmpty && linkRect.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+        }
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (!linkRect.IsEmpty && linkRect.Contains(e.Location))
+                try { System.Diagnostics.Process.Start("https://soigeneris.com"); } catch { }
+        }
         public int Ce;                        // the PC-1500 with the CE-158 (1: a grey box on its left side) or the CE-158X (2: a red box)
         public bool PortOpen, Sending, Receiving, Recording, Blink, FlashWhite;   // Blink toggles ~5x per second while data flows
         Bitmap cometImg;
@@ -3200,30 +3212,34 @@ int removed, kept, cut; List<string> moved;
 
         // CE-158 (grey, a small black slide switch at the bottom left) and CE-158X (red, "soigeneris.com" in two lines): the interface box on the left side of the
         // PC-1500 (drawn before the computer, which covers its right edge); kx = the centre of the PC-1500
-        static void DrawCe158(Graphics g, int kx, int top, int kind)
+        static Rectangle DrawCe158(Graphics g, int kx, int top, int kind)      // returns the area of the text "soigeneris.com" (the link), empty for the CE-158
         {
+            var link = Rectangle.Empty;
             float bl = kx - 60;                                                              // left edge of the body of the PC-1500 (scaled 0.7)
             Color body = kind == 2 ? Color.FromArgb(206, 38, 34) : Color.FromArgb(176, 176, 180);
             Color shadow = kind == 2 ? Color.FromArgb(110, 18, 16) : Color.FromArgb(104, 104, 110);
             Color edge = kind == 2 ? Color.FromArgb(232, 92, 84) : Color.FromArgb(214, 214, 218);
-            FillRound(g, shadow, bl - 54, top + 30, 60, 50, 5);
-            FillRound(g, body, bl - 56, top + 27, 60, 50, 5);
-            using (var b = new SolidBrush(edge)) g.FillRectangle(b, bl - 53, top + 29, 54, 3);                                       // light edge
-            using (var b = new SolidBrush(Color.FromArgb(60, 60, 64))) g.FillRectangle(b, bl - 61, top + 38, 6, 28);                  // the connector of the RS-232 cable
-            using (var b = new SolidBrush(Color.FromArgb(150, 150, 156))) for (int i = 0; i < 5; i++) g.FillRectangle(b, bl - 60, top + 41 + i * 5, 4, 3);   // its pins
+            FillRound(g, shadow, bl - 51, top + 30, 57, 50, 5);
+            FillRound(g, body, bl - 53, top + 27, 57, 50, 5);
+            using (var b = new SolidBrush(edge)) g.FillRectangle(b, bl - 50, top + 29, 51, 3);                                       // light edge
+            using (var b = new SolidBrush(Color.FromArgb(60, 60, 64))) g.FillRectangle(b, bl - 58, top + 38, 6, 28);                  // the connector of the RS-232 cable
+            using (var b = new SolidBrush(Color.FromArgb(150, 150, 156))) for (int i = 0; i < 5; i++) g.FillRectangle(b, bl - 57, top + 41 + i * 5, 4, 3);   // its pins
             if (kind == 2)
             {
-                using (var f = new Font("Arial", 6.3F, FontStyle.Bold))
+                using (var f = new Font("Arial", 6.3F, FontStyle.Bold | FontStyle.Underline))
                 {
-                    Text(g, "soigeneris", f, Color.White, bl - 26, top + 40);
-                    Text(g, ".com", f, Color.White, bl - 26, top + 51);
+                    Text(g, "soigeneris", f, Color.White, bl - 24, top + 40);
+                    Text(g, ".com", f, Color.White, bl - 24, top + 51);
+                    SizeF s1 = g.MeasureString("soigeneris", f);
+                    link = Rectangle.Round(new RectangleF(bl - 24 - s1.Width / 2, top + 40, s1.Width, 24));
                 }
             }
             else
             {
-                using (var b = new SolidBrush(Color.FromArgb(20, 20, 22))) g.FillRectangle(b, bl - 52, top + 66, 14, 7);              // the small slide switch
-                using (var b = new SolidBrush(Color.FromArgb(200, 200, 204))) g.FillRectangle(b, bl - 51, top + 67, 5, 5);            // its slider
+                using (var b = new SolidBrush(Color.FromArgb(20, 20, 22))) g.FillRectangle(b, bl - 49, top + 66, 14, 7);              // the small slide switch
+                using (var b = new SolidBrush(Color.FromArgb(200, 200, 204))) g.FillRectangle(b, bl - 48, top + 67, 5, 5);            // its slider
             }
+            return link;
         }
 
         // Sharp PC-1500: light body, a brown band over the whole width with a narrow one-line display and the logo,
@@ -3592,8 +3608,8 @@ int removed, kept, cut; List<string> moved;
 
             // the PC-1500 with the CE-158(X): the red box on the left side makes the picture longer, so the computer is moved to the right (the arrows stay where they were)
             bool ce = Ce != 0 && Model == 0;
-            int kxd = ce ? kx + 34 : kx;
-            if (ce) DrawCe158(g, kxd, top, Ce);
+            int kxd = ce ? kx + 31 : kx;
+            linkRect = ce ? DrawCe158(g, kxd, top, Ce) : Rectangle.Empty;
             if (Model == 0) DrawPc1500(g, kxd, top);
             else if (Model == 2 && (Prof == 2 || Prof == 3)) DrawPc1360(g, kx, top);
             else if (Model == 2 && Prof == 6) DrawPc1450(g, kx, top);
@@ -3608,7 +3624,7 @@ int removed, kept, cut; List<string> moved;
             using (var f = new Font("Segoe UI", 9F))
             {
                 Text(g, "Windows PC", f, Color.White, pcx, top + 100);
-                if (ce) Text(g, Ce == 2 ? "CE-158X + PC-1500" : "CE-158 + PC-1500", f, Color.White, kxd - 28, top + 100);
+                if (ce) Text(g, Ce == 2 ? "CE-158X + PC-1500" : "CE-158 + PC-1500", f, Color.White, kxd - 26, top + 100);
                 else Text(g, ModelName, f, Color.White, kx, top + 100);
             }
 
