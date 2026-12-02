@@ -4,6 +4,8 @@ LOAD and SAVE of BASIC programs through the software UART (8N1, fixed 4800 bps; 
 for SerComet (target PC-1500, Software Serial). The routines work directly in the program memory; the bit routines are those of
 [UART7.3](https://github.com/Ante1000/Sharp_PC-1500_Software_UART). The file is the bytes of the BASIC program (tokens) and one checksum byte.
 
+![PC-1500A connected to the FTDI cable and SerComet](../../img/connection1_pc1500_ftdi_sercomet.png)
+
 | File | Contents |
 |---|---|
 | `Basic/sl1500_pc1500a.txt`, `wav/sl1500_pc1500a.wav` | installer for the **PC-1500A**: the code goes to the machine language RAM `&7C10` / `&7D00`; **no `NEW &nnnn` needed**, survives `NEW` and `NEW0`. Tape name `SL1500A` |
@@ -59,7 +61,7 @@ The installer prints the values for your machine.
 4. **Load**: `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. `X=0 : CALL &4100,X`: 1 = loaded, 2 = checksum error, 3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty.
 
 The BASIC variables are allocated from the top of the RAM downwards; the code is at the bottom, below the BASIC program, so neither the program nor the variables can reach it.
-It is lost by `NEW0` followed by a program (without `NEW &nnnn`), by `NEW 256`, by a faulty `POKE` and when the batteries are out.
+It is lost by `NEW0` or `NEW 256` followed by a program (instead of `NEW &nnnn`), by a faulty `POKE` and when the batteries are out (the code of the PC-1500A installer survives `NEW0` and `NEW 256`).
 
 ## Archive
 
