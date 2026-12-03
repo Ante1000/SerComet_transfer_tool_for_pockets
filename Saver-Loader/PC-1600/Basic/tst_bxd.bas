@@ -12,7 +12,8 @@
 9870 FOR J = 0 TO K - 1
 9880 T$ = T$ + RIGHT$ ("0" + HEX$ (PEEK (&C110 + J)), 2) + " "
 9890 NEXT J
-9900 PRINT T$ : Z = Z + 1 : IF Z < 4 THEN 9920
-9910 INPUT "ENTER"; Z$ : Z = 0
-9920 Q = Q + K : N = N - K : IF N > 0 THEN 9810
-9930 RETURN
+9900 PRINT T$ : Z = Z + 1 : IF Z < 4 THEN 9930
+9910 Z = 0
+9920 K$ = INKEY$ : IF K$ = "" THEN 9920
+9930 Q = Q + K : N = N - K : IF N > 0 THEN 9810
+9940 RETURN

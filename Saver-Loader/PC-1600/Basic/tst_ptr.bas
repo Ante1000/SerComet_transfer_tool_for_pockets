@@ -8,7 +8,7 @@
 80 P = &F8A6 : Q = &F8AB : GOSUB 100
 90 P = &FE2A : Q = &FE2C : GOSUB 100
 92 P = &FE3C : Q = &FE45 : GOSUB 100
-94 P = &C000 : Q = &C00F : GOSUB 100
+94 P = &C0C5 : Q = &C0CC : GOSUB 100
 96 END
 100 T$ = ""
 110 FOR J = 0 TO Q - P
@@ -16,4 +16,6 @@
 130 NEXT J
 140 H$ = RIGHT$ ("0" + HEX$ (INT (P / 256)), 2)
 150 H$ = H$ + RIGHT$ ("0" + HEX$ (P - 256 * INT (P / 256)), 2)
-160 PRINT H$; ":"; T$ : INPUT "ENTER"; Z$ : RETURN
+160 PRINT H$; ":"; T$
+170 K$ = INKEY$ : IF K$ = "" THEN 170
+180 RETURN
