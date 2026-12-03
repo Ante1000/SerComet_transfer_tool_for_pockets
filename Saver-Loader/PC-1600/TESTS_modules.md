@@ -28,7 +28,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
 | `tst_hdr.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
 | `tst_bxd.bas` | any part of a bank (change B, A, N in line 20) |
-| `testlong_15k_dump.bas` | T4: the self-checking long program (expected size 16068) with a dump block: `RUN 9500` |
+| `testlong_15k_dump.bas` | T4: the self-checking long program with a dump block (`RUN 9500`); it prints `SIZE` only (no expected value: the size of the block is not predictable) |
 | `tst_hd.bas` | T5: heads of the banks 0-3, then MEM |
 | `tst_stub.bas` | T5a: a 5-byte stub in `C000` calls the module code by BANKCALL2 |
 | `tst_t6.bas` | T6: writes a test system software module into a bank, calls it, shows a counter |
@@ -64,7 +64,9 @@ The first 8 bytes of every bank that exists are the module header; it decides th
 
 ## T4 again (config C1 or the CE-161 alone): the dump of the chain
 `NEW0`, `NEW "S0:",&1000`, BX, `NEW "S0:",&1000`, load `testlong_15k_dump.bas` by tape. `RUN`: write down **exactly** all lines (ERRORS, SIZE and any `ERROR IN BLOCK`).
-Then `RUN 9500`: write down **all** screens (MEM, the pointers, then B0..B3 head and tail). If `ERROR IN BLOCK` appears only after `RUN 9500`, tell when (after which screen).
+Then `RUN 9500` (a key after every screen): `MEM`; the pointers `F016`, `F02A`, `F1C3`, `F1D6`, `F865`, `F8A6`, `FE2A`, `FE3C`; then for **each bank of the table `F1D6`-`F1DA`** (bits 4-5 of every
+entry, a repeated bank only once) three dumps: 10 bytes at `80C0` and at `98C0` (where the program starts in the first bank: `80C5` or `98C5`) and the last 15 bytes at `BFE8`.
+Write down all screens. If `ERROR IN BLOCK` appears only after `RUN 9500`, tell when (after which screen).
 
 ## T5: does a system software module survive, and what do INIT modes do? (`INIT "S1:","M"|"P"|"F"`)
 **T5a, the module of T6 (CE-161 in slot 1 with the header and the code), direct commands one by one:**
