@@ -29,6 +29,8 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_hdr.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
 | `tst_bxd.bas` | any part of a bank (change B, A, N in line 20) |
 | `testlong_15k_dump.bas` | T4: the self-checking long program (expected size 16068) with a dump block: `RUN 9500` |
+| `tst_hd.bas` | T5: heads of the banks 0-3, then MEM |
+| `tst_stub.bas` | T5a: a 5-byte stub in `C000` calls the module code by BANKCALL2 |
 | `tst_t6.bas` | T6: writes a test system software module into a bank, calls it, shows a counter |
 
 BX parameters: `&C100` bank 0-7, `&C101/&C102` address low/high (8000H-BFFFH), `&C103` count 1-200, `&C104` 0 = read, 1 = write, buffer `&C110`-`&C1D7`,
@@ -49,18 +51,34 @@ Write down every line (`MEM`, `F016:`, `F02A:`, `F1C3:`, `F1D6:`, `F865:`, `F8A6
 For each configuration C1, C2, C3, C5: switch off, change, on, `RUN` (8 lines, a key after the fourth). A bank without memory shows FF or repeated rubbish.
 The first 8 bytes of every bank that exists are the module header; it decides the type of the module [manual 3.13.2].
 
-## T4: a long program in the chain (the ROM loads it, we only look)
-Configuration C1 (then C5). `NEW0`, `NEW "S0:",&1000`, BX installer, `RUN`, `NEW "S0:",&1000`. Load `testlong_15k_dump.bas` with the ROM (tape, as you loaded the installer).
-`RUN`: `ERRORS: 0` and `SIZE 16068 EXPECTED 16068`. Then `RUN 9500`: the pointers and, for banks 0-3, the head (15 bytes at `&8000`) and the tail (24 bytes at `&BFE8`).
-Look for: does a bank start with a line (number hi, lo, length)? What stands after the last whole line of a bank (FF, 00, rubbish)? Does the next bank start with the next line number?
+## Results so far (bare PC-1600, CE-161 slot 1, 32 KB slot 1, CE-1600M slot 2) and what they mean
+* T1: `C000`-`C0C4` keeps its content through switching off and `NEW0`: **free for a stub of up to 197 bytes.** The old T1b (the `C100` reserve) is not needed:
+  `NEW0` does not clear the RAM, and the reserve of `NEW "S0:",&n` is the established way (I2C driver).
+* T2: after inserting a module `NEW0` is needed. `MEM` grows by 16384 (CE-161), 32768 (32 KB), only **10240 (CE-1600M)**. The program then starts at `80C5` (CE-161, 32 KB: bank start + C5)
+  or `98C5` (CE-1600M), i.e. **the first 197 bytes of the first extension bank are reserved like `C000`-`C0C4`**. Logical bank at `FE3E`: 05 (main memory, CE-161), 04 (32 KB, CE-161 + CE-1600M).
+  ADTBL (`F1D6`-): CE-161 `.. .. .. .. 01`, 32 KB `.. .. .. 01 11`, CE-1600M `.. .. A2 32 32`.
+* T3: a bank without memory reads `B0` (the last byte fetched: the open bus); the CE-161 appears in banks 0 and 1 (mirrored); the CE-1600M in banks 2 and 3 (FF at the head and the tail).
+* T4: the ROM loads the 16 KB program through the chain without errors (the size 16020 instead of 16068 is the error of my size calculation: it counts HEX$, RIGHT$, INKEY$ ... by letters).
+  Open: `ERROR IN BLOCK 105` in the dump run, and the dump of the banks was not reported (repeat T4, see below).
+* T6: the header and the code written into the CE-161 by BX work: **`CALL &8008` from BASIC runs the code in the module** (COUNTER = 1).
 
-## T5: module types
-Find in the BASIC manual the commands that make a RAM module a file / program / system software module (probably `INIT "S1:"`-like) and the syntax of `XPEEK` / `XPOKE` / `XCALL`, and send them.
-With CE-161 in slot 1 run `tst_hdr.bas` as it is, and after each command that changes its type.
+## T4 again (config C1 or the CE-161 alone): the dump of the chain
+`NEW0`, `NEW "S0:",&1000`, BX, `NEW "S0:",&1000`, load `testlong_15k_dump.bas` by tape. `RUN`: write down **exactly** all lines (ERRORS, SIZE and any `ERROR IN BLOCK`).
+Then `RUN 9500`: write down **all** screens (MEM, the pointers, then B0..B3 head and tail). If `ERROR IN BLOCK` appears only after `RUN 9500`, tell when (after which screen).
 
-## T6: a system software module (only after T1-T5; CE-161 in slot 1; the module contents are lost)
-BX installed (T3). Type `tst_t6.bas`. `RUN`, key 0 (slot 1), key 1 (write): `BX RESULT = 0`. `RUN` `tst_hdr.bas`: `H0 55 00 08 80 00 00 00 82`.
-`RUN` `tst_t6.bas`, key 0, key 2: `COUNTER = 1` means the module code can be called on demand. Switch off, on, `RUN`, key 0, key 3: `COUNTER = 2` means it also ran at power-on.
+## T5: does a system software module survive, and what do INIT modes do? (`INIT "S1:","M"|"P"|"F"`)
+**T5a, the module of T6 (CE-161 in slot 1 with the header and the code), direct commands one by one:**
+1. `PRINT MEM`, then `NEW0`, then `PRINT MEM`: if `MEM` stays at the bare value (about 11339) BASIC ignores the module (good); if it keeps the +16384 BASIC still uses it as extension memory.
+2. `NEW "S0:",&1000`, type `tst_t6.bas`, `RUN`, key 0, key 2: `COUNTER = 1` (still callable after `NEW0`).
+3. Switch off for a minute, on, `RUN`, key 0, key 3: `COUNTER = 1` = no run at power-on; `COUNTER = 2` = the module ran at power-on.
+4. Type and `RUN` `tst_stub.bas`: `COUNTER = 1 (1 = STUB OK)`: a stub in `C000` reaches the module whatever bank the window shows.
+**T5b, the INIT modes (BX installed, `tst_hd.bas` typed; the INIT erases the module):** for CE-161 in slot 1 do `INIT "S1:","M"`, `NEW0`, `NEW "S0:",&1000`, type `tst_hd.bas`, `RUN`
+(4 lines H0..H3, a key, then MEM); then the same with `"P"` and `"F"` (the 32 KB module in slot 1: `"P"` and `"F"`; CE-1600M in slot 2: `"M"`, `"P"`, `"F"`, banks 2 and 3).
+Write down H0..H3 and MEM for every run. For the CE-1600M also `tst_bxd.bas` with B = 2, A = &98C0, N = 16 after `INIT "S2:","M"` (what is below `98C5`?).
+
+## T6 (done: write, call). Step list of the first version
+BX installed. `tst_t6.bas`: `RUN`, key 0 (slot 1), key 1 (write): `BX RESULT = 0`; `tst_hdr.bas` / `tst_hd.bas`: `H0 55 00 08 80 00 00 00 82`;
+`RUN`, key 0, key 2: `COUNTER = 1`. Switch off, on, `RUN`, key 0, key 3: `COUNTER = 2` would mean it ran at power-on (see T5a).
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
