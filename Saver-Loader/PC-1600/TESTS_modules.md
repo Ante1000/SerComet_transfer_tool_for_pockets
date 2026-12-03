@@ -26,7 +26,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_c0.bas` | T1: key 1 fills `C000`-`C0C4` with 1..197 (sum 19503), key 2 prints the sum |
 | `tst_ptr.bas` | T2: `MEM` and the pointers / module tables, a key after each screen |
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
-| `tst_hdr.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
+| `tst_hd.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
 | `tst_bxd.bas` | any part of a bank (change B, A, N in line 20) |
 | `testlong_15k_dump.bas` | T4: the self-checking long program with a dump block (`RUN 9500`); it prints `SIZE` only (no expected value: the size of the block is not predictable) |
 | `tst_hd.bas` | T5: heads of the banks 0-3, then MEM |
@@ -47,7 +47,7 @@ C0 no module (done: `MEM` 11352); C1 CE-1600M in slot 2; C2 CE-161 in slot 1; C3
 Write down every line (`MEM`, `F016:`, `F02A:`, `F1C3:`, `F1D6:`, `F865:`, `F8A6:`, `FE2A:`, `FE3C:`, `C0C5:`).
 
 ## T3: what is in the banks (headers, which banks exist)
-`NEW0`, `NEW "S0:",&1000`, type `tst_bx_install.bas`, `RUN` (BX INSTALLED AT &C200), `NEW "S0:",&1000` (BX stays), type `tst_hdr.bas`.
+`NEW0`, `NEW "S0:",&1000`, type `tst_bx_install.bas`, `RUN` (BX INSTALLED AT &C200), `NEW "S0:",&1000` (BX stays), type `tst_hd.bas`.
 For each configuration C1, C2, C3, C5: switch off, change, on, `RUN` (8 lines, a key after the fourth). A bank without memory shows FF or repeated rubbish.
 The first 8 bytes of every bank that exists are the module header; it decides the type of the module [manual 3.13.2].
 
@@ -62,25 +62,32 @@ The first 8 bytes of every bank that exists are the module header; it decides th
   Open: `ERROR IN BLOCK 105` in the dump run, and the dump of the banks was not reported (repeat T4, see below).
 * T6: the header and the code written into the CE-161 by BX work: **`CALL &8008` from BASIC runs the code in the module** (COUNTER = 1).
 
-## T4 again (config C1 or the CE-161 alone): the dump of the chain
-`NEW0`, `NEW "S0:",&1000`, BX, `NEW "S0:",&1000`, load `testlong_15k_dump.bas` by tape. `RUN`: write down **exactly** all lines (ERRORS, SIZE and any `ERROR IN BLOCK`).
-Then `RUN 9500` (a key after every screen): `MEM`; the pointers `F016`, `F02A`, `F1C3`, `F1D6`, `F865`, `F8A6`, `FE2A`, `FE3C`; then for **each bank of the table `F1D6`-`F1DA`** (bits 4-5 of every
-entry, a repeated bank only once) three dumps: 10 bytes at `80C0` and at `98C0` (where the program starts in the first bank: `80C5` or `98C5`) and the last 15 bytes at `BFE8`.
-Write down all screens. If `ERROR IN BLOCK` appears only after `RUN 9500`, tell when (after which screen).
+## More results (T4, T5a, T5b) and what they mean
+* **The display shows 16 characters per line:** the dump programs now print rows of at most 16 characters (`F016 FF FF FF FF`, 4 bytes per row). The first versions lost the last bytes of every row
+  (so the bytes 5-8 of the module headers are still unknown).
+* T4 (32 KB module alone, ROM load): `ERRORS: 0`, `SIZE 16106`: the ROM loads the 16 KB program through the chain without errors. The `ERROR IN BLOCK 105` lines were **my bug**: the key wait of the dump block
+  jumped to line 170 of the test (a copied line number), which ran the test again with wrong variables. Fixed (the dump block is at line 9200 now).
+* T5a: **a module with the system software header is still counted as extension memory** (`MEM` +16384 after `NEW0`), its header survives `NEW0`, `CALL &8008` works, but **the PC-1600 did not start
+  after the module was run at power-on** (the module code is entered at power-on and our `RET` is wrong: the start protocol is unknown). **Do not use the system software header.**
+  (A module that still has it: switch off, take it out, `INIT` it in another state.)
+* T5b: `INIT` needs an empty program memory (otherwise error 103: `NEW "S0:",&1000` first). Headers: 32 KB `"P"` `55 00 00 C5 8?`, `"F"` `55 80 25 00 0?`; CE-1600M `"P"` `55 00 00 C5 8?`, `"F"` `55 80 E2 00 0?`;
+  CE-161 `"P"` `81 00 01 00 0?`, `"M"`/`"F"` `FF FF ..`; `MEM` does not count a module in `"P"` / `"F"`. The CE-1600M after `INIT "S2:","M"` gives the full 32 KB (MEM 44312; the 10 KB
+  before was a leftover partition); bank 3 of it holds `5A 32 2B F0 ..` that `INIT` does not touch; below `98C5` there is old program text.
+* So the resident loader will not be a system software module. The new plan: the image on a **RAM disk (`"F"` module)** and loaded by a ROM command (`BLOAD`) after `NEW0` (T8).
 
-## T5: does a system software module survive, and what do INIT modes do? (`INIT "S1:","M"|"P"|"F"`)
-**T5a, the module of T6 (CE-161 in slot 1 with the header and the code), direct commands one by one:**
-1. `PRINT MEM`, then `NEW0`, then `PRINT MEM`: if `MEM` stays at the bare value (about 11339) BASIC ignores the module (good); if it keeps the +16384 BASIC still uses it as extension memory.
-2. `NEW "S0:",&1000`, type `tst_t6.bas`, `RUN`, key 0, key 2: `COUNTER = 1` (still callable after `NEW0`).
-3. Switch off for a minute, on, `RUN`, key 0, key 3: `COUNTER = 1` = no run at power-on; `COUNTER = 2` = the module ran at power-on.
-4. Type and `RUN` `tst_stub.bas`: `COUNTER = 1 (1 = STUB OK)`: a stub in `C000` reaches the module whatever bank the window shows.
-**T5b, the INIT modes (BX installed, `tst_hd.bas` typed; the INIT erases the module):** for CE-161 in slot 1 do `INIT "S1:","M"`, `NEW0`, `NEW "S0:",&1000`, type `tst_hd.bas`, `RUN`
-(4 lines H0..H3, a key, then MEM); then the same with `"P"` and `"F"` (the 32 KB module in slot 1: `"P"` and `"F"`; CE-1600M in slot 2: `"M"`, `"P"`, `"F"`, banks 2 and 3).
-Write down H0..H3 and MEM for every run. For the CE-1600M also `tst_bxd.bas` with B = 2, A = &98C0, N = 16 after `INIT "S2:","M"` (what is below `98C5`?).
+## T4 again (32 KB module alone in slot 1; CE-1600M alone in slot 2 afterwards)
+Load the **new** `testlong_15k_dump.bas` from tape (the old one has the bug). `NEW0`, `PRINT MEM`, `NEW "S0:",&1000`, BX installed (`PRINT PEEK &C200` = 245), load, `RUN`: write down `ERRORS` and `SIZE`.
+Then `RUN 9200` (a key after every 4 rows): `MEM`, the pointers `F016`, `F02A`, `F1C3`, `F1D6`, `F865`, `F8A6`, `FE2A`, `FE3C`; then for every bank of the table `F1D6`-`F1DA`: `BANK n`, 8 bytes at `80C0`, 8 at `98C0`,
+the last 16 at `BFF0`. Write down all rows. (To save the 10 minutes of the tape: after the first load do `SAVE "S2:LONG"` when a RAM disk exists, T8.)
 
-## T6 (done: write, call). Step list of the first version
-BX installed. `tst_t6.bas`: `RUN`, key 0 (slot 1), key 1 (write): `BX RESULT = 0`; `tst_hdr.bas` / `tst_hd.bas`: `H0 55 00 08 80 00 00 00 82`;
-`RUN`, key 0, key 2: `COUNTER = 1`. Switch off, on, `RUN`, key 0, key 3: `COUNTER = 2` would mean it ran at power-on (see T5a).
+## T8: a RAM disk and BLOAD (the resident installer on a card; syntax: check the manual)
+`NEW "S0:",&1000`, `INIT "S1:","F"` (32 KB module in slot 1; or `"S2:"` for the CE-1600M). Then, from the manual: `SAVE "S1:HD"` / `LOAD "S1:HD"` / `FILES "S1:"` for a BASIC program
+(type `tst_hd.bas`, `SAVE`, `NEW0`, `LOAD`, `RUN`) and `BSAVE` / `BLOAD` for the BX bytes: with BX installed `BSAVE "S1:BX",&C200,&C26F`, then `NEW0`, `PRINT PEEK &C200` (not 245 only if overwritten),
+`POKE &C200,0`, `BLOAD "S1:BX"`, `PRINT PEEK &C200` = 245. Write down the exact syntax that works and whether the files survive `NEW0` and switching off.
+If it works, all test programs can live on the card (`LOAD` instead of typing) and the loader image too.
+
+## T9 (small): full headers
+With `tst_hd.bas` after `INIT "Sn:","P"` and `"F"` (32 KB in slot 1, CE-1600M in slot 2): the 8 bytes of H0 / H2 (two rows of 4).
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
