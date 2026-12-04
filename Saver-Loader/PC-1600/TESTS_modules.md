@@ -156,7 +156,7 @@ The user memory of the bare machine ends at about `EDFF` (`C52A` + `MEM` 10197 =
 It must be shown that nothing of the system writes there (buffers, the COM1: buffer of `INIT "COM1:",512`, variables, the stack, files, `SAVE` / `LOAD`, errors) and that arrays (`DIM`) stay below it.
 **T12a - the map** (bare machine, then the 32 KB module in slot 1): `NEW0`, type `tst_map.bas` (19 lines), `RUN`, send the Terminal text (1200 baud, SerComet Terminal open; about 1-2 minutes).
 It prints `MEM`, the end of the program and every run of 16 or more equal bytes in `E000`-`FFFF`; the runs of `FF` / `00` are the holes (never written since the last reset).
-**T12b - the pattern test** (bare machine first): type `tst_hole.bas` (22 lines; the region is `A`, `B` in line 20: `EE00`-`EFFF`; if T12a shows a hole elsewhere, edit line 20), `RUN`, key **F** (`FILLED`).
+**T12b - the pattern test** (bare machine first): type `tst_hole.bas` (29 lines; the region is `A`, `B` in line 20: `EE00`-`EFFF`; if T12a shows a hole elsewhere, edit line 20), `RUN`, key **F** (`FILLED`).
 Then, one scenario after the other, key **C** (check, the result goes to COM1: and the display: `DAMAGED 0` = the pattern is intact; otherwise the damaged ranges come first):
 1. just `RUN`, key C (the COM1: initialisation itself is tested). 2. switch off and on (the program stays), `RUN`, C. 3. `NEW0`, type the program again, `RUN`, C. 4. `NEW "S0:",&400`, type the program again, `RUN`, C.
 5. key **D** after a fresh F: the program dimensions an array of about all the free memory (`DIM Q(N)`) and checks the pattern in the same run (the memory is full).
