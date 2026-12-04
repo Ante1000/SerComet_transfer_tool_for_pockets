@@ -33,16 +33,3 @@
 470 GOSUB 300
 480 R = R + 4 : IF R <= Q THEN 410
 490 RETURN
-500 Q = A
-510 K = N : IF K > 4 THEN LET K = 4
-520 POKE &C100, B, Q - 256 * INT (Q / 256), INT (Q / 256), K, 0
-530 CALL &C200
-540 IF PEEK (&C105) <> 0 THEN T$ = "BX ERR" : GOSUB 300 : RETURN
-550 W = INT (Q / 256)
-560 T$ = RIGHT$ ("0" + HEX$ (W), 2) + RIGHT$ ("0" + HEX$ (Q - 256 * W), 2)
-570 FOR J = 0 TO K - 1
-580 T$ = T$ + " " + RIGHT$ ("0" + HEX$ (PEEK (&C110 + J)), 2)
-590 NEXT J
-600 GOSUB 300
-610 Q = Q + K : N = N - K : IF N > 0 THEN 510
-620 RETURN

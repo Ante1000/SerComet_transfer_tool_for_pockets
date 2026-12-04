@@ -25,6 +25,8 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 |---|---|
 | `tst_c0.bas` | T1: key 1 fills `C000`-`C0C4` with 1..197 (sum 19503), key 2 prints the sum |
 | `tst_ptr.bas` | T2/T10: `MEM`, the pointers / module tables, the reserve boundary; the rows go to `COM1:` (`O = 1`) |
+| `tst_map.bas` | T12a: runs of equal bytes in `E000`-`FFFF` to COM1: |
+| `tst_hole.bas` | T12b: pattern fill / check of a region (`EE00`-`EFFF`), `DIM` filling of the memory |
 | `tst_mark.bas` | T10/T11b: writes `5A` at `C0C5` and `A5` at the last byte of the reserve (`C000+n-1`); run right after `NEW "S0:",&n` |
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
 | `tst_hd.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
@@ -147,6 +149,20 @@ Expected: `ERRORS: 0`; row `C0C5` starts with `5A`; the row `DFFC` ends with `A5
   by a program that spills over (as BX and the SL would be).
 * The error 19 in 9390 of the first 26k dump: the check line / line numbers above 9999; the dump block is renumbered (routines 9600/9700/9800, all below 9999) and when BX is not installed the bank dump is skipped (`NO BX`).
   Install BX **after** loading the big program is impossible (it needs `NEW "S0:"` first), so for the bank dump run T4 style (`tst_bxd.bas`) on a smaller program.
+
+## T12: a safe place for the SL in the internal RAM (against NEW0, a long program and a module M with a long program)
+Known: `C000`-`C0C4` survives `NEW0` but a program that spills from a full module into the main RAM starts at `C000` and overwrites it (T11a); the reserve `C0C5`-`C000+n-1` exists only on the bare machine.
+The user memory of the bare machine ends at about `EDFF` (`C52A` + `MEM` 10197 = `EDFF`), the work area of the system starts at `F000`: **the 512 bytes `EE00`-`EFFF` are the candidate** (above the user memory, below the work area).
+It must be shown that nothing of the system writes there (buffers, the COM1: buffer of `INIT "COM1:",512`, variables, the stack, files, `SAVE` / `LOAD`, errors) and that arrays (`DIM`) stay below it.
+**T12a - the map** (bare machine, then the 32 KB module in slot 1): `NEW0`, type `tst_map.bas` (19 lines), `RUN`, send the Terminal text (1200 baud, SerComet Terminal open; about 1-2 minutes).
+It prints `MEM`, the end of the program and every run of 16 or more equal bytes in `E000`-`FFFF`; the runs of `FF` / `00` are the holes (never written since the last reset).
+**T12b - the pattern test** (bare machine first): type `tst_hole.bas` (22 lines; the region is `A`, `B` in line 20: `EE00`-`EFFF`; if T12a shows a hole elsewhere, edit line 20), `RUN`, key **F** (`FILLED`).
+Then, one scenario after the other, key **C** (check, the result goes to COM1: and the display: `DAMAGED 0` = the pattern is intact; otherwise the damaged ranges come first):
+1. just `RUN`, key C (the COM1: initialisation itself is tested). 2. switch off and on (the program stays), `RUN`, C. 3. `NEW0`, type the program again, `RUN`, C. 4. `NEW "S0:",&400`, type the program again, `RUN`, C.
+5. key **D** after a fresh F: the program dimensions an array of about all the free memory (`DIM Q(N)`) and checks the pattern in the same run (the memory is full).
+6. `SAVE "S1:HOLE"` (module or RAM disk S1), `FILES`, `LOAD "S1:HOLE"`, `RUN`, C (if the machine has no S1, skip).
+7. with the 32 KB module in slot 1 (`INIT "S1:","M"` as in T11a): key F first, then `NEW "S0:",&2000`, `tst_mark`, load `testlong_26k_dump.bas`, `RUN 9200`: the last row `EE00-EFFF DAMAGED n` (a 26 KB program with a spill into the main RAM).
+Send every `DAMAGED` result with its scenario number. If the area stays intact in all of them the SL (about 400 bytes) goes to `EE00`-`EFFF` (`CALL &EE00` and `CALL &EF00`), after `NEW0` it must only be installed once per power failure.
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
