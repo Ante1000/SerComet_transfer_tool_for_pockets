@@ -3,6 +3,8 @@
 30 SETDEV "COM1:",KI,PO
 40 Z = PEEK (&FE3F) + 256 * PEEK (&FE40) : GOSUB 300
 50 LPRINT "MEM ";MEM;" END ";H$;" BANK ";HEX$ (PEEK (&FE41))
+52 B = 61486 : N = 5 : GOSUB 400
+54 B = 61614 : N = 1 : GOSUB 400
 60 V = -1 : R = 0 : S = 0
 70 FOR J = 0 TO 8191
 75 I = 57344 + J
@@ -18,3 +20,7 @@
 300 W = INT (Z / 256)
 310 H$ = RIGHT$ ("0" + HEX$ (W), 2) + RIGHT$ ("0" + HEX$ (Z - 256 * W), 2)
 320 RETURN
+400 FOR J = 0 TO N - 1 : Z = B + 8 * J : GOSUB 300 : T$ = H$
+410 FOR K = 0 TO 7 : T$ = T$ + " " + RIGHT$ ("0" + HEX$ (PEEK (Z + K)), 2)
+420 NEXT K : LPRINT T$
+430 NEXT J : RETURN

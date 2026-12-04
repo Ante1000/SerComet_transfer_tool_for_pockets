@@ -188,6 +188,15 @@ If the area stays intact in all of them the SL (about 400 bytes) goes to `ED00`-
 * With the module in S1: zeros at `E588`-`ECFF` in the third map (variables / arrays are probably allocated at the top of the user memory, going down from `ECFF`).
 * Next: T13 = the same pattern test for `ED00`-`EDFE` (the default of `tst_hole.bas` and of the `RUN 9200` block). 255 bytes hold one routine (SAVE 176 B or LOAD 213 B), not both: a second hole is needed (`F8C0`-`F93F` zeros, `FD00`-`FDF6` zeros etc.; the system may use zero areas, so test one by one: crash risk).
 
+## What the Systemhandbuch (D. von Oheimb, pages 1-54) says about the RAM below `F000`
+* `CALL 02DF` (DE = size in bytes, C = module number) gives a ROM module its **own work RAM**: C = `00` standard system memory, `01`-`07` ROM bank 1-7 (start 4000), `08`-`0E` the same for start 6000,
+  `0F` the COM buffer (like `INIT "COM:",size`), `10` the file buffers (like `MAXFILES=n`, DE = n * 313). The allocated start is in `(F02E + 2*C)`, the end is `(F02E + 2*C - 2) - 1`.
+  Example in the book: disk buffer of 0428H bytes: `(F038)` = `EBD7`, `(F036)` = `F000` (so the areas are allocated **downwards from `F000`**, and the BASIC user memory ends below the lowest one).
+* So `EE00`-`EFFF` and (very probably) `ED00`-`EDFF` are such buffers (COM buffer 512, file buffers 313 each): they are rewritten by `NEW0`, `INIT "COM1:"`, `MAXFILES`. **`ED00`-`EDFE` is therefore NOT safe**: it is `FF` only because the buffer has not been used yet.
+* The table `F02E`-`F04F` (and `F050`-`F05B`: S1/S2 flags, `F0AE`/`F0AF` the ROM bits) shows who owns what: `tst_map.bas` and `tst_ptr.bas` now print `F02E`-`F055` and `F0AE`-`F0B0`.
+* Idea: allocate our own block with `CALL 02DF` (a free module number, DE = 400H): the system lowers the user memory top and protects the block. Open: does it survive `NEW0`, `INIT "COM1:"`, `MAXFILES`, a reset? The table decides.
+* Also from the book: the editor uses `FD00`-`FDFF`, the keyboard FIFO is `F0DF`-`F11E`, the BASIC print buffer starts at `FBB0`. The appendix E7 (system RAM map) and chapter C1 (program memory and variables) are not in the 54 pages given.
+
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
 * T6 yes: the code lives in the module, a short stub copies it into the main RAM.
