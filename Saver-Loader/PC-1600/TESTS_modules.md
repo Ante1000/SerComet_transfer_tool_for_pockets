@@ -152,7 +152,7 @@ Expected: `ERRORS: 0`; row `C0C5` starts with `5A`; the row `DFFC` ends with `A5
 
 ## T12: a safe place for the SL in the internal RAM (against NEW0, a long program and a module M with a long program)
 Known: `C000`-`C0C4` survives `NEW0` but a program that spills from a full module into the main RAM starts at `C000` and overwrites it (T11a); the reserve `C0C5`-`C000+n-1` exists only on the bare machine.
-The user memory of the bare machine ends at about `EDFF` (`C52A` + `MEM` 10197 = `EDFF`), the work area of the system starts at `F000`: **the 512 bytes `EE00`-`EFFF` are the candidate** (above the user memory, below the work area).
+The user memory of the bare machine ends at about `EDFF` (`C52A` + `MEM` 10197 = `EDFF`), the work area of the system starts at `F000`: **`EE00`-`EFFF` was the candidate (rejected, see the results below; `ED00`-`EDFE` is the next one)** (above the user memory, below the work area).
 It must be shown that nothing of the system writes there (buffers, the COM1: buffer of `INIT "COM1:",512`, variables, the stack, files, `SAVE` / `LOAD`, errors) and that arrays (`DIM`) stay below it.
 Commands: `NEW0` deletes the program and resets all pointers (the RAM is not erased); `NEW "S0:",&n` deletes the program and makes the reserve of `n` bytes (always with `&`); plain `NEW` is not used.
 Every result goes to COM1: (SerComet in the PC-1600 RS-232 mode, 1200 baud, 8N1, Terminal open); copy the Terminal text. `tst_hole.bas` also shows `DAMAGED n` on the display.
@@ -178,7 +178,15 @@ M3. Type the program, `RUN`, **F**; `RUN`, **D** (the array fills the 44 KB; it 
 M4. (the long program, the spill into the main RAM) `NEW "S0:",&2000`, type `tst_hole.bas`, `RUN`, **F**, then `NEW "S0:",&2000` again (the program is gone, the reserve and the pattern stay);
    load `testlong_26k_dump.bas` from the tape (about 6 minutes), `RUN` (`ERRORS 0`, `SIZE`), `RUN 9200`: the last row of the Terminal text is `EE00-EFFF DAMAGED n`.
 Send all results with the scenario number. If one scenario damages the region, the ranges tell what writes there (a buffer, the array, the COM1: port); then the region in line 20 can be moved (T12a shows the other holes).
-If the area stays intact in all of them the SL (about 400 bytes) goes to `EE00`-`EFFF` (`CALL &EE00` and `CALL &EF00`); after a power failure it must only be installed again.
+If the area stays intact in all of them the SL (about 400 bytes) goes to `ED00`-`EDFE`; after a power failure it must only be installed again.
+
+## Results of T12 and what they show
+* Map (bare and with the 32 KB module alike): the user memory ends at **ECFF** (`C2B2` + `MEM` 10829 = `ECFF`; I had added `EDFF` before: wrong). `E000`-`ECF0` = `FF` (free user memory, never written).
+  **`ED00`-`EDFE` = `FF` in both maps, also after the tests below: nothing wrote there (255 bytes, just above the user memory).** `EDFF` and `EE00`-`EFFF` hold system data (no runs).
+* Pattern test in `EE00`-`EFFF`: intact after `RUN` with the COM1: init (1), off/on (2); **damaged 510 of 512 bytes by `NEW0` + typing (3) and by `NEW "S0:",&400` + typing (4), also with the module (M1, M2)**: NEW0 / NEW rewrite the region.
+  So `EE00`-`EFFF` is NOT usable. The `DIM` scenarios (5, M3: damaged 0) did not fill the memory (`MEM` stayed 10661 / 43428): inconclusive. M4 (26 KB program) result was cut off, and the region is rewritten by the `NEW "S0:"` before the load anyway.
+* With the module in S1: zeros at `E588`-`ECFF` in the third map (variables / arrays are probably allocated at the top of the user memory, going down from `ECFF`).
+* Next: T13 = the same pattern test for `ED00`-`EDFE` (the default of `tst_hole.bas` and of the `RUN 9200` block). 255 bytes hold one routine (SAVE 176 B or LOAD 213 B), not both: a second hole is needed (`F8C0`-`F93F` zeros, `FD00`-`FDF6` zeros etc.; the system may use zero areas, so test one by one: crash risk).
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
