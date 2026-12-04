@@ -216,14 +216,14 @@ No. The free or only conditionally used places of `C000`-`FFFF`:
 4. `RUN`, **F** (fills the block with a pattern, `FILLED`), `RUN`, **R**: `DAMAGED 0`.
 5. After every step: `RUN`, **R** (first re-fill with `RUN`, **F** only when a step damaged the block): (a) switch off and on; (b) `MAXFILES=3` (direct command), then `MAXFILES=2`; (c) `INIT "COM1:",1024`, then `INIT "COM1:",512`;
    (d) `NEW0`, type the program again; (e) `NEW "S0:",&400` and type it again. Write down `MEM`, the `BLOCK` range, the table and `DAMAGED` of each.
-6. With the 32 KB module as M (T12a procedure): the same A, F, then `NEW "S0:",&2000`, load `testlong_26k_dump.bas`, `RUN 9200`: the last row `ALLOC BLOCK DAMAGED n` (or `NO BLOCK`).
+6. With the 32 KB module as M (T12a procedure): the same A, F, then `NEW "S0:",&2000`, load `testlong_26k_dump.bas`, `RUN 9200`: the last row `DMG n (the label is short: the display shows 16 characters)` (or `NO BLOCK`).
 Dangerous: do not press **F** before **A** (the block would not exist and the pattern would go to the table address). If the machine hangs, switch off; a reset would lose the RAM disk.
 
 ## Results of T13 (bare machine): the block allocated with `CALL 02DF`, C = 3, D = 512
 * Before: `MEM` 9580, table `F02E`...: all areas `F000` / `EFFF`, `F04E` (file buffers, C=10) = `EDFF`. After `A` (`CALL &C100`: `LD DE,0200`, `LD C,03`, `JP 02DF`): `MEM` 9068 (-512), block `EE00`-`EFFF`
   (`F034` = `EE00`, `F032` = `F000`), the other areas moved down by 512 (`F036` = `EE00`, `F038`... = `EDFF`, `F04E` = `EBFF`): **the new block is always the top one: start = `F000` - D** (as long as no module with a smaller number than 3 has memory).
 * Pattern after `F`: `DAMAGED 0`, and it stayed 0 after: `MAXFILES=3` (`MEM` 8556, `F04E` = `E98D`: only the file buffers moved), `INIT "COM1:"`, `NEW0` + typing (`MEM` 9383), `NEW "S0:",&400` + typing (`MEM` 8556). **The block is NOT touched by NEW0, NEW "S0:", MAXFILES, INIT COM1:.**
-* The test with the 32 KB module (step 6) was done with the OLD `testlong_26k_dump.bas` (the last row `EE00-EFFF DAMAGE...` is the old label; the file of the commit `8de6f74` prints `ALLOC BLOCK DAMAGED n`), so it is to be repeated: A and F first (with the module and `NEW "S0:",&2000`), then load the new file and `RUN 9200`.
+* The test with the 32 KB module (step 6) was done with the OLD `testlong_26k_dump.bas` (the last row `EE00-EFFF DAMAGE...` is the old label; the file of the commit `8de6f74` prints `DMG n (the label is short: the display shows 16 characters)`), so it is to be repeated: A and F first (with the module and `NEW "S0:",&2000`), then load the new file and `RUN 9200`.
 * The block `EE00`-`EFFF`: SAVE at `EE00`, LOAD at `EF00` is possible with D = 512; the installer must be run only on an empty program memory with only the standard variables (the allocation moves the areas below), and after a total reset it must be done again (the check: `F032`-`F035` give `end+1` and `start`; code present: a checksum).
 
 ## What the results decide
