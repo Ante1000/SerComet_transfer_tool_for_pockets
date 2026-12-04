@@ -28,6 +28,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
 | `tst_hd.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
 | `tst_bxd.bas` | any part of a bank (change B, A, N in line 20) |
+| `testlong_26k_dump.bas` | T11b: a 26 KB self-checking program with the dump block (`RUN 9200`), goes into the main RAM when the module has a big reserve |
 | `testlong_15k_dump.bas` | T4: the self-checking long program with a dump block (`RUN 9500`); it prints `SIZE` only (no expected value: the size of the block is not predictable) |
 | `tst_hd.bas` | T5: heads of the banks 0-3, then MEM |
 | `tst_stub.bas` | T5a: a 5-byte stub in `C000` calls the module code by BANKCALL2 |
@@ -103,14 +104,30 @@ What is not known yet (tests T10, T11): that the program starts exactly after th
 Expected: `FE3C` row `C5 C4 ..` (the program starts at `C4C5` = `C0C5` + `&400`), row `C0C5` starts with `5A`, row `C4C1` ends with `A5` and the next row `C4C5` is the program (`00 0A ..`).
 Then type `tst_fill`-like lines to be sure (any 20 more lines with new numbers) and run `tst_ptr.bas` again: the two markers must stay.
 
-## T11: a program that goes into the main RAM (CE-161 alone as M, the long program spills over)
-1. Only the CE-161 in slot 1, `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 27700). 2. `NEW "S0:",&400`.
-3. BX (`tst_bx_install.bas`, `RUN`; BX sits at `C200` inside the reserve), `NEW "S0:",&400` again (BX stays). 4. `POKE &C0C5,90` and `POKE &C4C4,165`.
-5. Load the new `testlong_15k_dump.bas` from tape (about 16 KB; the CE-161 has 15 KB room after the reserve, so about 1 KB goes into the main RAM). `RUN`: `ERRORS`, `SIZE`.
-6. `RUN 9200` (a key after every 4 rows): the pointers, the markers (`C0C5` row, `C4C1` row), the 8 bytes before the program end (the last row before the banks), then `BANK` and the 3 dumps.
-Expected: `ERRORS: 0`; BX still works (the dump runs; `PRINT PEEK &C200` = 245); the markers are intact; the program continues in the main RAM at `C4C5`
-(the row `C4C1` shows `.. .. .. A5` then program bytes only if the program really reached the main RAM) and `FE3F`/`FE40` point into `C4C5`-`EEFF`.
-Write down the logical bank bytes of the end (`FE41`) and of the start (`FE3E`), and `F1D6`-`F1DA`.
+## Results of T10 / T11 (first runs) and what they show
+* T10 with the CE-1600M in slot 2 (not bare): the markers `5A` at `C0C5` and `A5` at `C4C4` stayed, `C4C5` and above stayed `FF`: **with a module the main RAM is not used at all.**
+  The program started at `8C00` in the bank 2 (logical 04); the table `F016`-`F022` had `S2MTb = S2MBb = 03` and `ADTBL+3 = A2`: **the CE-1600M still carried a program-module (P) area from the T5b / T9 tests**
+  (the header was not removed by `INIT "S2:","M"`). Use a clean module for the tests (a module that was in `"P"`: `INIT "S2:","F"` and then `"M"`, then check `F016`-`F022` are `FF`).
+* T11 with the 32 KB module alone (M, `NEW "S0:",&400`): `ERRORS 0`, `SIZE 16254`. Start `8400` in the bank 0 (logical 04) = **bank start + n**; end `837E` in the bank 1 (logical 05);
+  `F865`-`F868` = `04 00 03 7E` (the addresses with the top bit inverted). 15360 (`8400`-`BFFF`) + 894 (`8000`-`837E`) = 16254 = `SIZE`: the program continues in the next bank at `8000`, **no reserve in the second bank**.
+  The program was not big enough to enter the main RAM (the module has 32 KB). The markers stayed.
+* Not clear: the tail of the bank 0 (`BFF0`...) showed `FF` here, but `51 49 34 43 58 0D 00 00 ..` in T4 (`n = &1000`). `FF` / `00` after the last line are probably the old content of the module (not written by the ROM),
+  so the end of a bank cannot be recognised by padding. How the ROM finds the end of a bank (the line chain, the free space) must be seen in a longer dump of the tail (T11b).
+
+## T10 again: the bare PC-1600 (no module in the slots) - as the first instruction
+`NEW0`, `NEW "S0:",&400`, `POKE &C0C5,90`, `POKE &C4C4,165`, type `tst_ptr.bas`, `RUN`: `FE3C` = `C5 C4 ..`, row `C0C5` starts with `5A`, row `C4C1` ends with `A5`, row `C4C5` = `00 0A ..` (the program).
+Then type 20 more lines with new numbers and `RUN` the old part again: the markers stay. (If the CE-1600M is still in the slot, take it out first.)
+
+## T11b: the spill into the main RAM (the 32 KB module alone as M, a big reserve makes the module too small)
+`NEW "S0:",&2000` leaves 24576 bytes in the module and 3147 in the main RAM (the reserve is made in the first bank of the module and, according to the manual, at the start of the main RAM, `C0C5`-`E0C4`);
+the program `testlong_26k_dump.bas` (about 26.5 KB) goes about 2 KB into the main RAM.
+1. Only the 32 KB module in slot 1, `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 44100).
+2. `NEW "S0:",&2000`, BX (`tst_bx_install.bas`, `RUN`; BX is at `C200`), `NEW "S0:",&2000` again.
+3. `POKE &C0C5,90` and `POKE &E0C4,165` (the first and the last byte of the reserve in the main RAM).
+4. Load `testlong_26k_dump.bas` from the tape (about 6 minutes), `RUN`: `ERRORS`, `SIZE` (if the program does not fit, `MEM` will say; then use `&1800`).
+5. `RUN 9200` (a key after every 4 rows): `MEM`; the pointers; the rows `C0C5`, `E0C1`; the last 8 bytes before the end; then for each bank `BANK n`, 8 bytes at `8000`, **32 bytes at `BFE0`**.
+Expected: `ERRORS: 0`; the markers stay; the program continues in the main RAM at `E0C5` (the row `E0C1` ends with `A5` and then program bytes); the pointers `FE3F`/`FE40`/`FE41` show the end in the main RAM and its logical bank.
+Write down the rows exactly (the display shows 16 characters: the rows are 4 bytes).
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
