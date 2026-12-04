@@ -24,7 +24,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | File | Use |
 |---|---|
 | `tst_c0.bas` | T1: key 1 fills `C000`-`C0C4` with 1..197 (sum 19503), key 2 prints the sum |
-| `tst_ptr.bas` | T2: `MEM` and the pointers / module tables, a key after each screen |
+| `tst_ptr.bas` | T2/T10: `MEM`, the pointers / module tables, the reserve boundary; the rows go to `COM1:` (`O = 1`) |
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
 | `tst_hd.bas` | T3, T5: 8 bytes at `8000` (H) and at `BFF8` (T) of the banks 0-3 |
 | `tst_bxd.bas` | any part of a bank (change B, A, N in line 20) |
@@ -98,11 +98,23 @@ After `NEW0` give `NEW "S0:",&n` once (n = `&600` is enough for both routines) -
 What is not known yet (tests T10, T11): that the program starts exactly after the reserve in the main RAM and never touches it, and how the chain continues in the main RAM
 (start address, logical bank number, end pointers). The loader of programs above 12 KB needs this.
 
+## How the test programs report (COM1:, 1200 baud)
+`tst_ptr.bas` and `testlong_26k_dump.bas` (block `RUN 9200`) write their rows to `COM1:` (no screen, no keys). Procedure:
+1. SerComet (Jeff) in the PC-1600 RS-232 mode, 1200 baud, Terminal window open (the rows arrive as text lines).
+2. On the PC-1600, first, as a direct command: `SETCOM "COM1:",1200` (**syntax is a guess; correct it if the machine says an error and tell me the form that works**).
+3. `RUN`. The program does `OPEN "COM1:" FOR OUTPUT AS #1` (line 30 in `tst_ptr.bas`, line 9220 in the long test), `PRINT #1, ...` for every row and `CLOSE #1` at the end (**also a guess**:
+   if OPEN / PRINT # is wrong, only these lines have to be changed; a variable `O` at the start of the program: `O = 1` = COM1:, `O = 0` = the display with a key every 4 rows).
+4. Copy the whole Terminal text to me.
+
+## Address rule of `NEW "S0:",&n` (the result of the first T10)
+The first bare T10 gave `FE3C = C190`: `C190 = C000 + &190`, so the reserve had been given in **decimal** (`NEW "S0:",400` is `&190`). The rule is: **start = C000 + n** (n in hex with `&`),
+the reserve is `C0C5` ... `C000 + n - 1`, the program starts at `C000 + n`. Always type the `&`.
+
 ## T10: the top of the reserve, bare PC-1600 (no module; nothing in the slots)
-1. `NEW0`, `NEW "S0:",&400`. 2. Direct commands, one by one: `POKE &C0C5,90` and `POKE &C4C4,165` (the first and the last byte of the reserve).
-3. Type `tst_ptr.bas` (23 lines), `RUN` (a key after every 4 rows). Write down all rows.
-Expected: `FE3C` row `C5 C4 ..` (the program starts at `C4C5` = `C0C5` + `&400`), row `C0C5` starts with `5A`, row `C4C1` ends with `A5` and the next row `C4C5` is the program (`00 0A ..`).
-Then type `tst_fill`-like lines to be sure (any 20 more lines with new numbers) and run `tst_ptr.bas` again: the two markers must stay.
+1. `NEW0`, `NEW "S0:",&400` (with `&`!). 2. Direct commands, one by one: `POKE &C0C5,90` and `POKE &C3FF,165` (the first and the last byte of the reserve).
+3. Type `tst_ptr.bas` (about 25 lines), `SETCOM "COM1:",1200`, `RUN`. Send all rows.
+Expected: the row `FE3C` = `00 C4 ..` (the program starts at `C400`), row `C0C5` starts with `5A`, row `C3FD` = `.. .. .. A5` ends with `A5` (`C400` is the first program byte, `00 0A ..`).
+Then type any 20 more lines with new numbers and run `tst_ptr.bas` again: the two markers must stay.
 
 ## Results of T10 / T11 (first runs) and what they show
 * T10 with the CE-1600M in slot 2 (not bare): the markers `5A` at `C0C5` and `A5` at `C4C4` stayed, `C4C5` and above stayed `FF`: **with a module the main RAM is not used at all.**
@@ -114,20 +126,16 @@ Then type `tst_fill`-like lines to be sure (any 20 more lines with new numbers) 
 * Not clear: the tail of the bank 0 (`BFF0`...) showed `FF` here, but `51 49 34 43 58 0D 00 00 ..` in T4 (`n = &1000`). `FF` / `00` after the last line are probably the old content of the module (not written by the ROM),
   so the end of a bank cannot be recognised by padding. How the ROM finds the end of a bank (the line chain, the free space) must be seen in a longer dump of the tail (T11b).
 
-## T10 again: the bare PC-1600 (no module in the slots) - as the first instruction
-`NEW0`, `NEW "S0:",&400`, `POKE &C0C5,90`, `POKE &C4C4,165`, type `tst_ptr.bas`, `RUN`: `FE3C` = `C5 C4 ..`, row `C0C5` starts with `5A`, row `C4C1` ends with `A5`, row `C4C5` = `00 0A ..` (the program).
-Then type 20 more lines with new numbers and `RUN` the old part again: the markers stay. (If the CE-1600M is still in the slot, take it out first.)
-
 ## T11b: the spill into the main RAM (the 32 KB module alone as M, a big reserve makes the module too small)
-`NEW "S0:",&2000` leaves 24576 bytes in the module and 3147 in the main RAM (the reserve is made in the first bank of the module and, according to the manual, at the start of the main RAM, `C0C5`-`E0C4`);
-the program `testlong_26k_dump.bas` (about 26.5 KB) goes about 2 KB into the main RAM.
+`NEW "S0:",&2000`: the reserve is made in the first bank of the module (bank start + n: `8000` + `&2000` = `A000`); the module has 32768 - 8192 = 24576 bytes for the program,
+the rest of a 26.5 KB program goes into the main RAM. In the main RAM the reserve (`C0C5`-`DFFF`) does not touch the program only if the chain is the one we expect: this is the test.
 1. Only the 32 KB module in slot 1, `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 44100).
 2. `NEW "S0:",&2000`, BX (`tst_bx_install.bas`, `RUN`; BX is at `C200`), `NEW "S0:",&2000` again.
-3. `POKE &C0C5,90` and `POKE &E0C4,165` (the first and the last byte of the reserve in the main RAM).
-4. Load `testlong_26k_dump.bas` from the tape (about 6 minutes), `RUN`: `ERRORS`, `SIZE` (if the program does not fit, `MEM` will say; then use `&1800`).
-5. `RUN 9200` (a key after every 4 rows): `MEM`; the pointers; the rows `C0C5`, `E0C1`; the last 8 bytes before the end; then for each bank `BANK n`, 8 bytes at `8000`, **32 bytes at `BFE0`**.
-Expected: `ERRORS: 0`; the markers stay; the program continues in the main RAM at `E0C5` (the row `E0C1` ends with `A5` and then program bytes); the pointers `FE3F`/`FE40`/`FE41` show the end in the main RAM and its logical bank.
-Write down the rows exactly (the display shows 16 characters: the rows are 4 bytes).
+3. `POKE &C0C5,90` and `POKE &DFFF,165` (the first and the last byte of the reserve in the main RAM, if the reserve is there).
+4. `SETCOM "COM1:",1200`; load `testlong_26k_dump.bas` from the tape (about 6 minutes), `RUN`: `ERRORS`, `SIZE` (if it does not fit, `MEM` will say; then use `&1800`).
+5. `RUN 9200` (rows to `COM1:`): `MEM`; the pointers; the rows `C0C5`, `DFFD`..`E004`; the last 8 bytes before the end; then for each bank `BANK n`, 8 bytes at `8000`, 32 bytes at `BFE0`.
+Expected: `ERRORS: 0`; the markers stay; the program continues in the main RAM at `E000` (the row `DFFD` ends with `A5` and then `E000`... are program bytes); `FE3F`/`FE40`/`FE41` show the end in the main RAM and its logical bank.
+Send the rows exactly as they arrive.
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
