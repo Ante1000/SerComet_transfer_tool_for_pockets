@@ -26,6 +26,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_c0.bas` | T1: key 1 fills `C000`-`C0C4` with 1..197 (sum 19503), key 2 prints the sum |
 | `tst_ptr.bas` | T2/T10: `MEM`, the pointers / module tables, the reserve boundary; the rows go to `COM1:` (`O = 1`) |
 | `tst_map.bas` | T12a: runs of equal bytes in `E000`-`FFFF` to COM1: |
+| `tst_alloc.bas` | T13: allocates a block with `CALL 02DF` (EXROM 3), fills it with a pattern and reports the table `F02E`-`F055` and the damage (COM1:) |
 | `tst_hole.bas` | T12b: pattern fill / check of a region (`EE00`-`EFFF`), `DIM` filling of the memory |
 | `tst_mark.bas` | T10/T11b: writes `5A` at `C0C5` and `A5` at the last byte of the reserve (`C000+n-1`); run right after `NEW "S0:",&n` |
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
@@ -196,6 +197,27 @@ If the area stays intact in all of them the SL (about 400 bytes) goes to `ED00`-
 * The table `F02E`-`F04F` (and `F050`-`F05B`: S1/S2 flags, `F0AE`/`F0AF` the ROM bits) shows who owns what: `tst_map.bas` and `tst_ptr.bas` now print `F02E`-`F055` and `F0AE`-`F0B0`.
 * Idea: allocate our own block with `CALL 02DF` (a free module number, DE = 400H): the system lowers the user memory top and protects the block. Open: does it survive `NEW0`, `INIT "COM1:"`, `MAXFILES`, a reset? The table decides.
 * Also from the book: the editor uses `FD00`-`FDFF`, the keyboard FIFO is `F0DF`-`F11E`, the BASIC print buffer starts at `FBB0`. The appendix E7 (system RAM map) and chapter C1 (program memory and variables) are not in the 54 pages given.
+
+## Free RAM according to the Systemhandbuch (appendix 7, system RAM map) - is there a fixed free block of 400 bytes?
+No. The free or only conditionally used places of `C000`-`FFFF`:
+* `FD00`-`FDFF` (256 B, only the Japanese version uses it; the map `FD00`-`FDF6` = 0) + `FCD8`-`FCFF` (40 B, unnamed) = **296 contiguous bytes `FCD8`-`FDFF`**; `FE7E`-`FEFF` (130 B, "unused"; the book's own boot program puts code at `FEE0`-`FEF8`),
+  `FF40`-`FFFF` (192 B; the book's hex monitor uses `FF6E`-`FFD9`), `FF00`-`FF3F` (WAKE$(0), WAKE$(1) strings). `FE7E`-`FFFF` = 386 B, but with the WAKE$ strings and the monitor's table.
+* Not free: `F500`-`F5FE` Z80 stack (the editor sets SP to `F5FF`), `F21D`-`F31C` the input buffer, `F3C7`-`F4FF` default FCB, `F650`-`F6FF`, `F750`-`F7FF`, `F8C0`-`F9CF` the standard variables (the zero runs of the map: E$-O$, P$-Z$, A$-D$, A-Z),
+  `FA00`-`FB5F` registers, stack, string buffer, `FB60`-`FBFF` cassette and tokenizer buffers, `FC00`-`FCAF` the file work area, `F800`-`FB4F` "LH-5083 stack" (MODE 1).
+* `C008`-`C0C4` is the RESERVE memory (strings I-III, function keys), `C0C5` the start of BASIC (`NEW "S0:",&n` moves it up; the book's own boot program does `NEW "S0:",&839` and loads the Hexmon with `BLOAD ...,#0,&C0C5`: **the intended place for machine code**).
+* `ED00`-`EFFF` are the buffers allocated with `CALL 02DF` (COM buffer C=0F, file buffers C=10): not free.
+* **The legal way to get a block of any size: `CALL 02DD` (EXROM3WK, "for own application": DE = bytes, module no. 3) / `CALL 02DF` (C = module number)**: the system takes the bytes below the other buffers, lowers the user-memory top and records start / end in
+  the table `F02E`-`F04F` (start of module C = `(F02E+2C)`, end+1 = `(F02E+2C-2)`; the lower addresses are the higher numbers). The BASIC variables beyond A-Z, A$-Z$ live just below the module areas and grow down towards the program (`F899`, `F864`).
+  The 400-byte SL would sit there, in every configuration, also with the card (the main RAM is not touched by a program that lives in the module; a spill would stop at the user-memory top).
+**T13 - does the allocated block survive?** (bare machine first) `tst_alloc.bas` (40 lines, only the standard variables, so nothing sits above the block):
+1. `NEW0`, `NEW "S0:",&400` (C100 is the scratch for the 8-byte call). Type `tst_alloc.bas`. `SETCOM "COM1:",1200,8,N,1,N,N` is done by the program (key R).
+2. `RUN`, key **R**: the baseline report (table `F02E`-`F055`, `MEM`; the block does not exist yet, `BLOCK` start = end).
+3. `RUN`, key **A**: `ALLOC DONE` (512 bytes, module 3: line 20 `D`, `C`). `RUN`, **R**: `MEM` must drop by about 512; the table entry `F034` (and below) changed; `BLOCK xxxx-yyyy` has 512 bytes.
+4. `RUN`, **F** (fills the block with a pattern, `FILLED`), `RUN`, **R**: `DAMAGED 0`.
+5. After every step: `RUN`, **R** (first re-fill with `RUN`, **F** only when a step damaged the block): (a) switch off and on; (b) `MAXFILES=3` (direct command), then `MAXFILES=2`; (c) `INIT "COM1:",1024`, then `INIT "COM1:",512`;
+   (d) `NEW0`, type the program again; (e) `NEW "S0:",&400` and type it again. Write down `MEM`, the `BLOCK` range, the table and `DAMAGED` of each.
+6. With the 32 KB module as M (T12a procedure): the same A, F, then `NEW "S0:",&2000`, load `testlong_26k_dump.bas`, `RUN 9200`: the last row `ALLOC BLOCK DAMAGED n` (or `NO BLOCK`).
+Dangerous: do not press **F** before **A** (the block would not exist and the pattern would go to the table address). If the machine hangs, switch off; a reset would lose the RAM disk.
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
