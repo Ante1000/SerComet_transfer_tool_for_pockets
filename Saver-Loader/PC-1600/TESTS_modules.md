@@ -89,6 +89,29 @@ If it works, all test programs can live on the card (`LOAD` instead of typing) a
 ## T9 (small): full headers
 With `tst_hd.bas` after `INIT "Sn:","P"` and `"F"` (32 KB in slot 1, CE-1600M in slot 2): the 8 bytes of H0 / H2 (two rows of 4).
 
+## The plan now: SL in the ML reserve (`NEW "S0:",&n`), calls `CALL &C100` (LOAD) and `CALL &C200` (SAVE)
+Facts: `C0C5`... keeps its content through `NEW0`, switching off and inserting a module [test]. `NEW "S0:",&n` reserves `n` bytes at the start of **every** memory piece of the chain
+(manual 2.2: `NEW "S0:",&1000` gives `S0 bank 3 8000-8FFF` and `S0 bank 0 C0C5-CFFF`); with a module the program started at `9000` (bank start + n) [test].
+So the SL lives at `C100`/`C200` in the main RAM reserve; the main RAM is the **last** piece of the chain and is used only by a program that does not fit in the modules.
+After `NEW0` give `NEW "S0:",&n` once (n = `&600` is enough for both routines) - on a bare machine a program typed after a plain `NEW0` would overwrite the reserve.
+What is not known yet (tests T10, T11): that the program starts exactly after the reserve in the main RAM and never touches it, and how the chain continues in the main RAM
+(start address, logical bank number, end pointers). The loader of programs above 12 KB needs this.
+
+## T10: the top of the reserve, bare PC-1600 (no module; nothing in the slots)
+1. `NEW0`, `NEW "S0:",&400`. 2. Direct commands, one by one: `POKE &C0C5,90` and `POKE &C4C4,165` (the first and the last byte of the reserve).
+3. Type `tst_ptr.bas` (23 lines), `RUN` (a key after every 4 rows). Write down all rows.
+Expected: `FE3C` row `C5 C4 ..` (the program starts at `C4C5` = `C0C5` + `&400`), row `C0C5` starts with `5A`, row `C4C1` ends with `A5` and the next row `C4C5` is the program (`00 0A ..`).
+Then type `tst_fill`-like lines to be sure (any 20 more lines with new numbers) and run `tst_ptr.bas` again: the two markers must stay.
+
+## T11: a program that goes into the main RAM (CE-161 alone as M, the long program spills over)
+1. Only the CE-161 in slot 1, `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 27700). 2. `NEW "S0:",&400`.
+3. BX (`tst_bx_install.bas`, `RUN`; BX sits at `C200` inside the reserve), `NEW "S0:",&400` again (BX stays). 4. `POKE &C0C5,90` and `POKE &C4C4,165`.
+5. Load the new `testlong_15k_dump.bas` from tape (about 16 KB; the CE-161 has 15 KB room after the reserve, so about 1 KB goes into the main RAM). `RUN`: `ERRORS`, `SIZE`.
+6. `RUN 9200` (a key after every 4 rows): the pointers, the markers (`C0C5` row, `C4C1` row), the 8 bytes before the program end (the last row before the banks), then `BANK` and the 3 dumps.
+Expected: `ERRORS: 0`; BX still works (the dump runs; `PRINT PEEK &C200` = 245); the markers are intact; the program continues in the main RAM at `C4C5`
+(the row `C4C1` shows `.. .. .. A5` then program bytes only if the program really reached the main RAM) and `FE3F`/`FE40` point into `C4C5`-`EEFF`.
+Write down the logical bank bytes of the end (`FE41`) and of the start (`FE3E`), and `F1D6`-`F1DA`.
+
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
 * T6 yes: the code lives in the module, a short stub copies it into the main RAM.

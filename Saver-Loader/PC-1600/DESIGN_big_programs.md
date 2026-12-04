@@ -91,3 +91,12 @@ The window 8000-BFFF shows an arbitrary bank when BASIC runs `CALL`. A 5-byte tr
 * The dumps of E1-E3 (a photo or a typed list is enough), and the configuration (which module in which slot, `MEM` with and without it).
 * The pages of the BASIC manual about `NEW`, `NEW0`..., `INIT "S1:"`, the module types (system software / file / program module), `XPEEK`/`XPOKE`, `LOAD "S1:"`.
 * The IOCS description of `BANKSET`, `TADCNV`, `BANKCALL2` parameters (registers) if it exists in the part of the manual not supplied yet.
+
+
+## 7. Decision (December): the SL lives in the ML reserve
+* `NEW "S0:",&n` reserves `n` bytes at the start of every piece of the chain (manual 2.2 example; tested: with a 32 KB module the program starts at `9000` after `&1000`), and the content of `C0C5`...
+  survives `NEW0`, switching off and inserting modules (tested). The SL is installed once into `C100`-... (`CALL &C100` = LOAD, `CALL &C200` = SAVE, like the PC-1500), after `NEW0` only
+  `NEW "S0:",&n` is needed. The same image may be kept on a RAM disk (`BSAVE` / `BLOAD` work, tested) as a spare.
+* The LOAD must walk the chain: banks in the order of `ADTBL`, lines not split between banks, the rest of a bank filled with 00, the next piece from `8000` (measured: a 16 KB program in a 32 KB module,
+  start `9000` in the bank 0, end `8F15` in the bank 1, `SIZE` 16149 = 12288 + 3861), then the end marker FF and the pointers `F865`-`F868`, `FE3C`-`FE45`.
+  Open: the continuation in the main RAM (tests T10, T11 in `TESTS_modules.md`).
