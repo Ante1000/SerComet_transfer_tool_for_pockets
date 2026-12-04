@@ -158,10 +158,10 @@ Commands: `NEW0` deletes the program and resets all pointers (the RAM is not era
 Every result goes to COM1: (SerComet in the PC-1600 RS-232 mode, 1200 baud, 8N1, Terminal open); copy the Terminal text. `tst_hole.bas` also shows `DAMAGED n` on the display.
 
 **T12a - the map**
-* Bare: switch off, take the modules out of both slots, switch on. `NEW0`. Type `tst_map.bas` (19 lines). `RUN` (1-2 minutes). Send the Terminal text (ends with `DONE`).
+* Bare: switch off, take the modules out of both slots, switch on. `NEW0`. Type `tst_map.bas` (20 lines). `RUN` (1-2 minutes). Send the Terminal text (ends with `DONE`).
 * With the module: switch off, the 32 KB module in slot 1 (slot 2 empty), on. `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 44090: the module is in). Type `tst_map.bas`, `RUN`, send the text.
 
-**T12b - the pattern test, bare machine** (modules out). `NEW0`, type `tst_hole.bas` (29 lines). `RUN`, key **F** (the display: `FILLED`; the program ends). Scenario by scenario (re-fill with `RUN`, **F** before each one;
+**T12b - the pattern test, bare machine** (modules out). `NEW0`, type `tst_hole.bas` (31 lines). `RUN`, key **F** (the display: `FILLED`; the program ends). Scenario by scenario (re-fill with `RUN`, **F** before each one;
 write down the result of each: `DAMAGED 0` or the ranges + count):
 1. `RUN`, **C** (the check starts the COM1: port itself: `SETCOM`, `INIT`, `SETDEV`).
 2. `RUN`, **F**; switch off and on (the program should still be there, otherwise type it again); `RUN`, **C**.
