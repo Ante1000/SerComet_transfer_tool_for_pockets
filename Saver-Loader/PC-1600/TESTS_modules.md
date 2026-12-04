@@ -154,15 +154,31 @@ Expected: `ERRORS: 0`; row `C0C5` starts with `5A`; the row `DFFC` ends with `A5
 Known: `C000`-`C0C4` survives `NEW0` but a program that spills from a full module into the main RAM starts at `C000` and overwrites it (T11a); the reserve `C0C5`-`C000+n-1` exists only on the bare machine.
 The user memory of the bare machine ends at about `EDFF` (`C52A` + `MEM` 10197 = `EDFF`), the work area of the system starts at `F000`: **the 512 bytes `EE00`-`EFFF` are the candidate** (above the user memory, below the work area).
 It must be shown that nothing of the system writes there (buffers, the COM1: buffer of `INIT "COM1:",512`, variables, the stack, files, `SAVE` / `LOAD`, errors) and that arrays (`DIM`) stay below it.
-**T12a - the map** (bare machine, then the 32 KB module in slot 1): `NEW0`, type `tst_map.bas` (19 lines), `RUN`, send the Terminal text (1200 baud, SerComet Terminal open; about 1-2 minutes).
-It prints `MEM`, the end of the program and every run of 16 or more equal bytes in `E000`-`FFFF`; the runs of `FF` / `00` are the holes (never written since the last reset).
-**T12b - the pattern test** (bare machine first): type `tst_hole.bas` (29 lines; the region is `A`, `B` in line 20: `EE00`-`EFFF`; if T12a shows a hole elsewhere, edit line 20), `RUN`, key **F** (`FILLED`).
-Then, one scenario after the other, key **C** (check, the result goes to COM1: and the display: `DAMAGED 0` = the pattern is intact; otherwise the damaged ranges come first):
-1. just `RUN`, key C (the COM1: initialisation itself is tested). 2. switch off and on (the program stays), `RUN`, C. 3. `NEW0`, type the program again, `RUN`, C. 4. `NEW "S0:",&400`, type the program again, `RUN`, C.
-5. key **D** after a fresh F: the program dimensions an array of about all the free memory (`DIM Q(N)`) and checks the pattern in the same run (the memory is full).
-6. `SAVE "S1:HOLE"` (module or RAM disk S1), `FILES`, `LOAD "S1:HOLE"`, `RUN`, C (if the machine has no S1, skip).
-7. with the 32 KB module in slot 1 (`INIT "S1:","M"` as in T11a): key F first, then `NEW "S0:",&2000`, `tst_mark`, load `testlong_26k_dump.bas`, `RUN 9200`: the last row `EE00-EFFF DAMAGED n` (a 26 KB program with a spill into the main RAM).
-Send every `DAMAGED` result with its scenario number. If the area stays intact in all of them the SL (about 400 bytes) goes to `EE00`-`EFFF` (`CALL &EE00` and `CALL &EF00`), after `NEW0` it must only be installed once per power failure.
+Commands: `NEW0` deletes the program and resets all pointers (the RAM is not erased); `NEW "S0:",&n` deletes the program and makes the reserve of `n` bytes (always with `&`); plain `NEW` is not used.
+Every result goes to COM1: (SerComet in the PC-1600 RS-232 mode, 1200 baud, 8N1, Terminal open); copy the Terminal text. `tst_hole.bas` also shows `DAMAGED n` on the display.
+
+**T12a - the map**
+* Bare: switch off, take the modules out of both slots, switch on. `NEW0`. Type `tst_map.bas` (19 lines). `RUN` (1-2 minutes). Send the Terminal text (ends with `DONE`).
+* With the module: switch off, the 32 KB module in slot 1 (slot 2 empty), on. `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 44090: the module is in). Type `tst_map.bas`, `RUN`, send the text.
+
+**T12b - the pattern test, bare machine** (modules out). `NEW0`, type `tst_hole.bas` (29 lines). `RUN`, key **F** (the display: `FILLED`; the program ends). Scenario by scenario (re-fill with `RUN`, **F** before each one;
+write down the result of each: `DAMAGED 0` or the ranges + count):
+1. `RUN`, **C** (the check starts the COM1: port itself: `SETCOM`, `INIT`, `SETDEV`).
+2. `RUN`, **F**; switch off and on (the program should still be there, otherwise type it again); `RUN`, **C**.
+3. `RUN`, **F**; `NEW0`; type the program again; `RUN`, **C**.
+4. `NEW0`, type the program, `RUN`, **F**; `NEW "S0:",&400`; type the program again (it starts at `C400`); `RUN`, **C**; then `NEW0`.
+5. Type the program, `RUN`, **F**; `RUN`, **D**: the program makes an array `DIM Q(N)` of about all the free memory (the display shows `MEM` left, then the check). If the machine says a memory error, the array is too big: in line 150 change `8` to `9`, `10`, `12` ... until it fits;
+   if `MEM` left is large (over 1000), take a smaller divisor. Write down `MEM` and the result. Then `NEW0`.
+6. (optional, if you have the SerComet text mode ready) `RUN`, **F**; `SETCOM "COM1:",1200,8,N,1,X,N`, `INIT "COM1:",512`, `LOAD "COM1:"` with the SerComet sending `tst_hole.bas` as text; `RUN`, **C**.
+
+**T12b - with the 32 KB module in slot 1** (as in T12a: `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` about 44090):
+M1. Type `tst_hole.bas`, `RUN`, **F**; `NEW0`; type the program again; `RUN`, **C**.
+M2. `RUN`, **F**; `NEW "S0:",&2000`; type the program again; `RUN`, **C**; then `NEW0`.
+M3. Type the program, `RUN`, **F**; `RUN`, **D** (the array fills the 44 KB; it may take a while); write down `MEM` and the result; `NEW0`.
+M4. (the long program, the spill into the main RAM) `NEW "S0:",&2000`, type `tst_hole.bas`, `RUN`, **F**, then `NEW "S0:",&2000` again (the program is gone, the reserve and the pattern stay);
+   load `testlong_26k_dump.bas` from the tape (about 6 minutes), `RUN` (`ERRORS 0`, `SIZE`), `RUN 9200`: the last row of the Terminal text is `EE00-EFFF DAMAGED n`.
+Send all results with the scenario number. If one scenario damages the region, the ranges tell what writes there (a buffer, the array, the COM1: port); then the region in line 20 can be moved (T12a shows the other holes).
+If the area stays intact in all of them the SL (about 400 bytes) goes to `EE00`-`EFFF` (`CALL &EE00` and `CALL &EF00`); after a power failure it must only be installed again.
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
