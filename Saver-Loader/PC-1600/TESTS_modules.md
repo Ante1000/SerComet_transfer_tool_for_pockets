@@ -139,6 +139,15 @@ the module keeps 24576 bytes for the program, the rest of a 26.5 KB program goes
 Expected: `ERRORS: 0`; row `C0C5` starts with `5A`; the row `DFFC` ends with `A5`; the program continues in the main RAM (the row `E000` = program bytes, if the program is long enough);
 `FE3F`/`FE40`/`FE41` show the end in the main RAM and its logical bank. Send the Terminal text as it is.
 
+## Results of T10 (bare) and T11a (32 KB module alone, `NEW "S0:",&2000`)
+* T10 bare, `&400`: `MEM` 9377, `FE3C` = `00 C4`, markers `5A` at `C0C5` and `A5` at `C3FF` stay, program starts at `C400`; with 20 more lines the same. **The reserve at `C0C5`-`C000+n-1` works on the bare machine.**
+* T11a, module 32 KB, `&2000`: `ERRORS 0`, `SIZE 26447`, start `A000` (`FE3C` = `00 A0`, bank `04`) = bank start + n, end `C74F` in the main RAM. `F1D6`-`F1DA` = `00 00 00 01 11` (two module banks).
+  **The program continues in the main RAM from `C000` (not from `C000+n`): `C0C5` holds program bytes (`F1 B1 36 3A`), `SIZE` = 24576 + `&74F` (1871 = `C74F - C000`). Marker `DFFF` untouched.**
+  So **with a module the reserve of `NEW "S0:",&n` exists only in the first module bank; the main RAM piece is used from `C000` when the module is full** and everything in `C000`-`C0C4`, `C100`, `C200` is overwritten
+  by a program that spills over (as BX and the SL would be).
+* The error 19 in 9390 of the first 26k dump: the check line / line numbers above 9999; the dump block is renumbered (routines 9600/9700/9800, all below 9999) and when BX is not installed the bank dump is skipped (`NO BX`).
+  Install BX **after** loading the big program is impossible (it needs `NEW "S0:"` first), so for the bank dump run T4 style (`tst_bxd.bas`) on a smaller program.
+
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
 * T6 yes: the code lives in the module, a short stub copies it into the main RAM.
