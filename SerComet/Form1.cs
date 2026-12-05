@@ -48,6 +48,7 @@ namespace UartSlTest
         TextBox txtDir;
         RichTextBox txtLog;
         ListBox lstFiles;
+        Label lblNoDir;                // in the middle of the grey list of files: the folder does not exist
         TextBox lblHint;                    // the Info text: read-only, can be selected and copied
         LedLabel led;
         RadioButton radio1500, radio1600, radioOther, radioFx, radioX07, radioTrs, radioUart;
@@ -257,6 +258,11 @@ namespace UartSlTest
             int capW = TextRenderer.MeasureText("WAV", btnView.Font).Width;
             btnView.Padding = new Padding(0, 0, Math.Max(6, (btnView.Width - 24 - capW) / 2), 0);
             gbFiles.Controls.Add(lstFiles);
+            lblNoDir = new Label { Text = "Press Open button to create this folder", Left = lstFiles.Left + 2, Top = lstFiles.Top + 2, Width = lstFiles.Width - 4, Height = lstFiles.Height - 4,
+                                   TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.FromArgb(220, 220, 220), ForeColor = Color.FromArgb(90, 90, 90), Visible = false,
+                                   Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            gbFiles.Controls.Add(lblNoDir);
+            lblNoDir.BringToFront();
             // hovering over a file name: a tip with the size, dates and type of the file
             lstFiles.MouseMove += delegate (object sn, MouseEventArgs me)
             {
@@ -316,7 +322,7 @@ namespace UartSlTest
             fileMenu.Closed += delegate { fileMenuOpen = false; tipIndex = -2; tips.Active = true; };
             lstFiles.ContextMenuStrip = fileMenu;
             // files dragged from the desktop / Explorer are copied to the current folder
-            foreach (Control dc in new Control[] { lstFiles, gbFiles })
+            foreach (Control dc in new Control[] { lstFiles, gbFiles, lblNoDir })
             {
                 dc.AllowDrop = true;
                 dc.DragEnter += (s2, e2) => { e2.Effect = e2.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; };
@@ -483,7 +489,7 @@ namespace UartSlTest
             tips.SetToolTip(radioX07, "Canon X07 (inverted TTL-UART logic: an inverting converter is needed, see Info).");
             tips.SetToolTip(radioTrs, "TRS-80 model 100, NEC-8201.");
             tips.SetToolTip(radioUart, "Other computers with UART interface TTL or RS-232.");
-            tips.SetToolTip(radioSoft, "Software UART in the Sharp (machine-language Saver/Loader), binary .img files. PC-1600: speed 1200 to 19200 (as chosen in the SL installer); PC-1500: 4800 baud.");
+            tips.SetToolTip(radioSoft, "Software UART in the Sharp (machine-language Saver/Loader), binary .img files. PC-1600: Saver/Loader V5, 9600 baud, a 3 ms pause after every program line (fixed); PC-1500: 4800 baud.");
             tips.SetToolTip(radioRs, "Classic RS-232 text transfer, like a terminal program. The baud rate is selectable.");
             tips.SetToolTip(radioSio, "TTL-UART SIO text transfer through the 15-pin connector. The baud rate is selectable.");
             tips.SetToolTip(comboBaud, "Baud rate (8N1). Fixed and greyed out for Software Serial, selectable for the text modes.");
@@ -532,7 +538,7 @@ namespace UartSlTest
             curModel = nm;
             curProf = prof;
             comboSharp.Enabled = nm == 2;
-            radioSoft.Enabled = nm == 0;          // Software Serial: PC-1500 only (blocked for the PC-1600 for the time being)
+            radioSoft.Enabled = nm == 0 || nm == 1;          // Software Serial: PC-1500 (4800 bps) and PC-1600 (Saver/Loader V5, 9600 bps); the speed and the delays are fixed
             radioRs.Enabled = nm != 2 && nm != 3 && nm != 6;       // the Canon X07: TTL-UART only
             radioSio.Enabled = nm == 0 || nm == 2 || nm == 3 || nm == 5 || nm == 6;
             radioRs.Text = nm == 0 ? "CE-158" : "RS-232 serial";             // the PC-1500: the two interfaces CE-158 and CE-158X instead of RS-232 / TTL-UART
@@ -630,9 +636,9 @@ namespace UartSlTest
                        "Sending Basic program to PC: SETCOM\"COM1:\"," + savedBaud + ", then SAVE \"COM1:\",A (BASIC text).\r\n" +
                        "Receiving from PC: INIT\"COM1:\",512 / SETCOM\"COM1:\"," + savedBaud + " / LOAD\"COM1:\" and Send in SerComet. " +
                        "SETCOM\"COM1:\"," + savedBaud + ",8,N,1,X,N switches XON/XOFF on in the Sharp (the default Flow of SerComet).";
-            return "PC-1600 Software UART: 8N1 at the speed chosen here and in the SL installer (9600 recommended), binary transfer (.img files).\r\n" +
-                   "Sending Basic program to PC: CALL &xxxx (the SAVE address shown by the installer).\r\n" +
-                   "Receiving from PC: CALL &C100 (LOAD) on the PC-1600 first, then press Send (30 s to start).";
+            return "PC-1600 Software UART (Saver/Loader V5): 8N1, 9600 baud fixed, binary transfer (.img files; programs of any length).\r\n" +
+                   "Sending Basic program to PC: X=0 : CALL &EC00,X (RUN mode; X = 1 when done).\r\n" +
+                   "Receiving from PC: X=0 : CALL &ED00,X on the PC-1600 first, then press Send (30 s to start).";
         }
 
         static string DefaultLocation(int i)
@@ -671,7 +677,7 @@ namespace UartSlTest
 
         readonly ModelCfg[] cfg = {
             new ModelCfg { Delay = DefaultDelay(9600, 0) },                                                  // PC-1500
-            new ModelCfg { Mode = 1, Baud = "4800", Delay = DefaultDelay(4800, 1) },                         // PC-1600
+            new ModelCfg { Mode = 0, Baud = "4800", Delay = DefaultDelay(4800, 1) },                         // PC-1600 (Software Serial, SL V5: 9600 bps fixed; the text mode RS-232 stays available)
             new ModelCfg { Mode = 2, Baud = "1200", Delay = DefaultDelay(1200, 2) },                         // PC-1350
             new ModelCfg { Mode = 2, Baud = "1200", Delay = DefaultDelay(1200, 2) },                         // PC-1360
             new ModelCfg { Mode = 2, Delay = DefaultDelay(9600, 2) },                                        // PC-E500
@@ -728,12 +734,11 @@ namespace UartSlTest
         {
             int m = GroupOf(prof);
             var c = cfg[prof];
-            if (m == 1 && c.Mode == 0) { c.Mode = 1; c.Baud = "4800"; }      // PC-1600: the Software Serial is blocked; RS-232 at 4800 bps is the default
             if (m == 2 || m == 3 || m == 6 || (m == 5 && c.Mode == 2) || (m == 0 && c.Mode == 2)) radioSio.Checked = true;
             else if (m == 4 || m == 5 || c.Mode == 1) radioRs.Checked = true;
             else radioSoft.Checked = true;
             savedBaud = Array.IndexOf(TextBaudsFor(m), c.Baud) >= 0 ? c.Baud : (m == 3 ? "4800" : m == 6 ? "4800" : m == 0 && CeKind == 1 ? "2400" : m == 0 && CeKind == 2 ? "19200" : "9600");
-            savedSoftBaud = Array.IndexOf(SoftBauds, c.SoftBaud) >= 0 ? c.SoftBaud : "9600";
+            savedSoftBaud = "9600";             // the Software UART runs at 9600 bps only (PC-1600: Saver/Loader V5; PC-1500: 4800 bps in Baud)
             numDelay.Value = Math.Max(numDelay.Minimum, Math.Min(numDelay.Maximum, c.Delay));
             comboEol.SelectedIndex = c.Eol >= 0 && c.Eol < 3 ? c.Eol : 1;
             comboFlow.SelectedIndex = c.Flow >= 0 && c.Flow < 4 ? c.Flow : 1;
@@ -772,6 +777,7 @@ namespace UartSlTest
                 startPort = get("General", "Port");
                 string tg = get("General", "Target");
                 startModel = string.Equals(tg, "Other Sharp", StringComparison.OrdinalIgnoreCase) ? 7 : IndexOf(ModelNames, tg, 1);
+                bool oldIni = get("General", "SettingsVersion") != "2";          // before version 2 the PC-1600 had no Software Serial: it is the default now
                 for (int m = 0; m < NProf; m++)
                 {
                     string d = get("Folders", ModelNames[m]);
@@ -790,6 +796,7 @@ namespace UartSlTest
                     if (get(n, "SkipRem") != null) c.Skip = get(n, "SkipRem") == "1";
                     c.Dir = get(n, "Folder");
                 }
+                if (oldIni) cfg[1].Mode = 0;
             }
             catch { }
         }
@@ -804,6 +811,7 @@ namespace UartSlTest
                 sb.AppendLine("[General]");
                 sb.AppendLine("Port=" + (comboPorts.SelectedItem as string ?? ""));
                 sb.AppendLine("Target=" + ModelNames[curProf < 0 ? 1 : curProf]);
+                sb.AppendLine("SettingsVersion=2");
                 sb.AppendLine();
                 sb.AppendLine("; default folders of the programs (Folders window)");
                 sb.AppendLine("[Folders]");
@@ -935,14 +943,14 @@ namespace UartSlTest
             get
             {
                 if (rs232) return int.Parse((string)comboBaud.SelectedItem);
-                return radio1500.Checked ? 4800 : int.Parse((string)comboBaud.SelectedItem);
+                return radio1500.Checked ? 4800 : 9600;
             }
         }
 
         void UpdateMode()
         {
             rs232 = radioRs.Checked || radioSio.Checked;
-            bool softEdit = !rs232 && !radio1500.Checked;                  // Software UART of the PC-1600: the speed can be chosen
+            bool softEdit = false;                                         // Software UART: the speed is fixed (PC-1500 4800, PC-1600 9600) and so is everything else
             numDelay.Enabled = comboEol.Enabled = comboFlow.Enabled = chkEof.Enabled = rs232;
             int ce = CeKind;
             if (ce != 0)
@@ -966,11 +974,9 @@ namespace UartSlTest
             chkAuto.Enabled = !rs232 || curModel == 6 || curModel == 3;          // Canon X07: "Auto token" = the tokenized stream for LOAD "COM:"; Casio: the WAV is the tokenized program (on) or an ASCII file (off)
             comboBaud.Enabled = false;                                      // (so that filling the list does not change the saved values)
             FillBaud(rs232 ? TextBaudsFor(curModel) : SoftBauds);
-            comboBaud.SelectedItem = rs232 ? savedBaud : softEdit ? savedSoftBaud : "4800";
+            comboBaud.SelectedItem = rs232 ? savedBaud : radio1500.Checked ? "4800" : "9600";
             comboBaud.Enabled = rs232 || softEdit;
-            tips.SetToolTip(comboBaud, softEdit
-                ? "Baud rate of the Software UART (8N1), the same as chosen in the SL installer. 9600 is the default and recommended, 19200 is fast, the lower speeds 4800 and 2400 (and 1200) are more reliable."
-                : rs232 ? "Baud rate (8N1) of the text transfer." : "Baud rate: fixed 4800 for the Saver/Loader of the PC-1500.");
+            tips.SetToolTip(comboBaud, rs232 ? "Baud rate (8N1) of the text transfer." : radio1500.Checked ? "Baud rate: fixed 4800 for the Saver/Loader of the PC-1500." : "Baud rate: fixed 9600 for the Saver/Loader V5 of the PC-1600 (the pause after every program line is fixed too: 3 ms).");
             if (curModel == 6 && comboFlow.SelectedIndex == 3) comboFlow.SelectedIndex = 1;       // the Canon X07: no DSR/DTR
             ApplyFlow();
             if (!rs232 && term != null) term.Close();
@@ -1094,7 +1100,7 @@ namespace UartSlTest
         // free BASIC memory of a machine without a memory expansion (MEM): PC-1500A about 5946 B (5.8 KB, to be checked with MEM; the bare PC-1500 has less), PC-1600 about 11834 B (to be checked on real machines).
         // The Saver/Loader takes a part of it: PC-1500 BASIC starts at RAM start + &300 instead of + &C5 (571 B less); PC-1600 the code lies
         // in the machine-language area from &C100 to about &C2B0 (about 490 B).
-        const int Mem1500 = 5946, Mem1600 = 11834, Sl1500 = 571, Sl1600 = 3648;
+        const int Mem1500 = 5946, Mem1600 = 11834, Sl1500 = 571, Sl1600 = 1024;
 
         void WarnSize(int imageBytes, bool software)
         {
@@ -1176,7 +1182,13 @@ namespace UartSlTest
         // the list of files is grey inside when the folder of the chosen computer does not exist (not created yet, or deleted)
         void UpdateDirColor()
         {
-            try { lstFiles.BackColor = Directory.Exists(txtDir.Text) ? SystemColors.Window : Color.FromArgb(220, 220, 220); } catch { }
+            try
+            {
+                bool ex = Directory.Exists(txtDir.Text);
+                lstFiles.BackColor = ex ? SystemColors.Window : Color.FromArgb(220, 220, 220);
+                if (lblNoDir != null) { lblNoDir.Visible = !ex; if (!ex) lblNoDir.BringToFront(); }
+            }
+            catch { }
         }
 
         void RefreshFiles()
@@ -2689,6 +2701,32 @@ int removed, kept, cut; List<string> moved;
             }
         }
 
+        // PC-1600 Saver/Loader V5 (9600 bps): the ROM stores every line in the machine while the next one waits, so after the last byte of a line
+        // (that is, after the bytes have really left the adapter: len * 10 bits at 9600 bps) there must be 3 ms of silence. The pause is fixed,
+        // 2 ms more are added for the USB-serial adapter. The data = the program lines + the checksum byte (the last byte is sent alone).
+        const double PcBitMs = 1000.0 / 9600.0, PcLinePauseMs = 3.0 + 2.0;
+        void SendLinesPaced(SerialPort p, byte[] data, Action<int> report)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int off = 0, n = data.Length - 1;                      // data[n] is the checksum
+            while (off < data.Length && !abortRequested)
+            {
+                int len = 1;
+                if (off < n) { len = 3 + data[off + 2]; if (off + len > n) len = n - off; }
+                double t0 = sw.Elapsed.TotalMilliseconds;
+                p.Write(data, off, len);
+                off += len;
+                double until = t0 + len * 10 * PcBitMs + PcLinePauseMs;
+                while (!abortRequested)
+                {
+                    double left = until - sw.Elapsed.TotalMilliseconds;
+                    if (left <= 0) break;
+                    if (left > 4) System.Threading.Thread.Sleep(1); else System.Threading.Thread.SpinWait(200);
+                }
+                report(100 * off / data.Length);
+            }
+        }
+
         async void SendFile(string path)
         {
             if (port == null || !port.IsOpen) { LogWarn("Open the port first."); return; }
@@ -2819,7 +2857,8 @@ int removed, kept, cut; List<string> moved;
                         // in small pieces: Abort stops between two pieces, without an aborted Write (the receiver of the Sharp
                         // does not mind small gaps: it waits up to 0.5 s for the next byte)
                         int off = 0;
-                        while (off < data.Length && !abortRequested)
+                        if (curModel == 1) SendLinesPaced(p, data, report);       // PC-1600 Saver/Loader V5: a pause after every program line
+                        while (off < data.Length && !abortRequested && curModel != 1)
                         {
                             int len = Math.Min(128, data.Length - off);
                             p.Write(data, off, len);
@@ -2827,7 +2866,7 @@ int removed, kept, cut; List<string> moved;
                             while (p.BytesToWrite > 256 && !abortRequested) System.Threading.Thread.Sleep(5);
                             report(100 * Math.Max(0, off - p.BytesToWrite) / total);
                         }
-                        while (p.BytesToWrite > 0 && !abortRequested)
+                        while (p.BytesToWrite > 0 && !abortRequested && curModel != 1)
                         {
                             report(100 * Math.Max(0, total - p.BytesToWrite) / total);
                             System.Threading.Thread.Sleep(20);
@@ -3668,12 +3707,17 @@ int removed, kept, cut; List<string> moved;
             comboNl = new ComboBox { Left = 185, Top = 6, Width = 70, DropDownStyle = ComboBoxStyle.DropDownList };
             comboNl.Items.AddRange(new object[] { "CR", "CR+LF", "LF" });
             comboNl.SelectedIndex = 0;
-            var btnClear = new Button { Text = "Clear", Left = 270, Top = 5, Width = 70, Height = 24 };
+            var btnCopy = new Button { Text = "Copy", Left = 270, Top = 5, Width = 70, Height = 24 };
+            btnCopy.Click += delegate { CopyAll(); txt.Focus(); };
+            var btnClear = new Button { Text = "Clear", Top = 5, Width = 70, Height = 24 };
             btnClear.Click += delegate { txt.Clear(); txt.Focus(); };
-            top.Controls.AddRange(new Control[] { chkEcho, lbl, comboNl, btnClear });
+            top.Controls.AddRange(new Control[] { chkEcho, lbl, comboNl, btnCopy, btnClear });
+            top.Resize += delegate { btnClear.Left = top.ClientSize.Width - btnClear.Width - 8; };       // Clear at the right edge
+            btnClear.Left = ClientSize.Width - btnClear.Width - 8;
             var tt = new WrapToolTip { AutoPopDelay = 9000, InitialDelay = 400, ShowAlways = true };
             tt.SetToolTip(chkEcho, "Show typed characters locally (use it when the Sharp does not echo them).");
             tt.SetToolTip(comboNl, "Characters sent when you press Enter.");
+            tt.SetToolTip(btnCopy, "Copy the whole content of the terminal to the clipboard (when it is very long: only the last part, up to " + MaxCopy + " characters).");
             tt.SetToolTip(btnClear, "Clear the terminal window.");
 
             txt = new TextBox { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 10F), ReadOnly = true, WordWrap = true };
@@ -3684,6 +3728,22 @@ int removed, kept, cut; List<string> moved;
             Controls.Add(txt);
             Controls.Add(top);
             Shown += delegate { txt.Focus(); };
+        }
+
+        const int MaxCopy = 100000;       // the largest piece that is put on the clipboard: the end of the terminal text
+
+        void CopyAll()
+        {
+            string t = txt.Text;
+            if (t.Length == 0) return;
+            if (t.Length > MaxCopy)
+            {
+                t = t.Substring(t.Length - MaxCopy);
+                int nl = t.IndexOf('\n');                          // start at a line begin
+                if (nl >= 0 && nl < 200) t = t.Substring(nl + 1);
+            }
+            try { Clipboard.SetDataObject(t, true, 5, 100); }
+            catch (Exception ex) { MessageBox.Show(this, "The clipboard is busy: " + ex.Message, "Copy", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
         string Newline() { return comboNl.SelectedIndex == 1 ? "\r\n" : comboNl.SelectedIndex == 2 ? "\n" : "\r"; }
@@ -4100,7 +4160,7 @@ int removed, kept, cut; List<string> moved;
     public static class BasicCheck
     {
         // free BASIC memory without a memory expansion (see Form1.WarnSize): the part taken by the Saver/Loader
-        public const int Mem1500 = 5946, Mem1600 = 11834, Sl1500 = 571, Sl1600 = 3648;
+        public const int Mem1500 = 5946, Mem1600 = 11834, Sl1500 = 571, Sl1600 = 1024;
 
         const string Core = "LET PRINT INPUT GOTO GOSUB IF THEN ELSE FOR TO STEP NEXT RETURN END STOP REM READ DATA RESTORE DIM ON CLS CLEAR BEEP WAIT PAUSE RUN LIST NEW CONT " +
             "PEEK POKE CALL AND OR NOT XOR MOD INT ABS SGN SQR SIN COS TAN ASN ACS ATN LOG LN EXP RND LEN LEFT$ RIGHT$ MID$ ASC CHR$ STR$ VAL TAB USING LPRINT LLIST " +
