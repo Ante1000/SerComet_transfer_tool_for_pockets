@@ -1,7 +1,7 @@
 ; PC-1600 program chain WALKER: a READ-ONLY test tool (it writes only its own result area at EF00H).
 ; Placed in the module-3 work block (D = 1024 -> EC00H-EFFFH) by Basic/tst_chain.bas, started with CALL &EC00 (any program in the
 ; memory, also a long one in a RAM module): it walks the BASIC program of the area selected by TITLE exactly like the ROM's own
-; SAVE does (PRGRANGE 71B3H + SAVENEXTLN 6D79H of the hidden BASIC ROM): from the start (PRGSTART / PRGBANKS), line by line
+; SAVE does (PRGRANGE 7098H + SAVENEXTLN 6C5EH (OLD revision addresses) of the hidden BASIC ROM): from the start (PRGSTART / PRGBANKS), line by line
 ; (number 2, length 1, bytes up to CR), line number 0000 = end of the block -> the next block (TITLE + block -> bits 4-6 of port 31H,
 ; address 8000H), FFH = end of the program, or the end address / end block reached.
 ; It records, never changes anything else: port 31H is restored, no BASIC pointer is written.

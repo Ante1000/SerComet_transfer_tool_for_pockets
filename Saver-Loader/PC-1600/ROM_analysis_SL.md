@@ -14,13 +14,13 @@ the whole program area, across all the banks, with the routines below (bank 3b, 
 |---|---|---|
 | `K_SAVE` | 6C87 | SAVE; binary mode = raw lines, ends with `FF 00 00` |
 | `K_LOAD` | 6E22 | LOAD; first byte `FF` + valid header = binary, else ASCII lines |
-| `PRGRANGE` | 71B3 | `XX` (FA00) = program start, `FA02` = start block, `FA03` = end address, `FA05` = end block; maps the start block into page 2 |
-| `SAVENEXTLN` | 6D79 | returns the next line (DE -> bytes, B = len+3); at line number `0000` goes to the next block (`FA02`+1, `SELPRGBANK`, address 8000); at `FF` it returns the end text once |
-| `LOADRANGE` | 7200 | like PRGRANGE, but the end limit = just below the variable area (`VARPTRL`:00 - 1, block 5) for S0, or the module end for S1/S2 |
-| `LOADSTORE` | 7074 | stores one line at `XX`; if `XX + len + 2` passes BFFF in a banked block: writes `00 00`, `FA02`++, `SELPRGBANK`, `XX` = 8000; last block: compared with the end limit, else error 22 |
-| `LOADEND` | 70E1 | writes `FF` at `XX`; S0: `PRGEND` (F867/8, bytes swapped, b15 inverted) and `PRGBANKE` (F02C) := end, then if the variables now lie below the program end, `VARPTR` := `VARPTRL`:00 (variables lost); S1/S2: end into the module entry and the length into the module header; then `PRGRESET` |
-| `PRGRESET` | 7169 | `PRGADR` (02F4, fixed entry) -> FE3C-FE41, `CURTOP` (F89E) := start, `LBCUR` (F1C1) := start bank |
-| `SELPRGBANK` | 7CD0 | block A -> `(TITLE + A) & 70H` -> bits 6-4 of port 31H (page 2); empty entry (0): no change |
+| `PRGRANGE` | 7098 | `XX` (FA00) = program start, `FA02` = start block, `FA03` = end address, `FA05` = end block; maps the start block into page 2 |
+| `SAVENEXTLN` | 6C5E | returns the next line (DE -> bytes, B = len+3); at line number `0000` goes to the next block (`FA02`+1, `SELPRGBANK`, address 8000); at `FF` it returns the end text once |
+| `LOADRANGE` | 70E5 | like PRGRANGE, but the end limit = just below the variable area (`VARPTRL`:00 - 1, block 5) for S0, or the module end for S1/S2 |
+| `LOADSTORE` | 6F59 | stores one line at `XX`; if `XX + len + 2` passes BFFF in a banked block: writes `00 00`, `FA02`++, `SELPRGBANK`, `XX` = 8000; last block: compared with the end limit, else error 22 |
+| `LOADEND` | 6FC6 | writes `FF` at `XX`; S0: `PRGEND` (F867/8, bytes swapped, b15 inverted) and `PRGBANKE` (F02C) := end, then if the variables now lie below the program end, `VARPTR` := `VARPTRL`:00 (variables lost); S1/S2: end into the module entry and the length into the module header; then `PRGRESET` |
+| `PRGRESET` | 704E | `PRGADR` (02F4, fixed entry) -> FE3C-FE41, `CURTOP` (F89E) := start, `LBCUR` (F1C1) := start bank |
+| `SELPRGBANK` | 7BB5 | block A -> `(TITLE + A) & 70H` -> bits 6-4 of port 31H (page 2); empty entry (0): no change |
 
 `SELPRGBANK`, `SAVEBANK`/`RESTBANK` (save/restore port 31H at FE61) are 5-15 bytes each. The fixed jump table gives
 `TADCNV` 02D4 (C = logical bank, DE = address -> A = page-2 bits, CY = no switching), `LOGEND` 02DA, `PRGADR` 02F4.

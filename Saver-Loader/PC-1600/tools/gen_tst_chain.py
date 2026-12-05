@@ -6,8 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # the first 8 bytes of four ROM routines (page 0 of the PC-1600 ROM, "NEW revision" of the disassembly): PRGADR 188BH, LOGEND 157CH,
 # TADCNV 1529H, SELLBANK 2339H
-ROMSIG = [[213, 58, 213, 241, 205, 149, 24, 209], [245, 237, 91, 103, 248, 123, 238, 128],
-          [62, 5, 185, 40, 24, 122, 254, 192], [230, 63, 79, 197, 205, 212, 2, 193]]
+ROMSIG = [[9, 126, 237, 66, 254, 179, 56, 4], [254, 1, 32, 16, 58, 22, 240, 254], [205, 87, 21, 205, 136, 20, 48, 20], [94, 35, 205, 241, 43, 186, 56, 87]]  # OLD revision
 
 
 def assemble():
