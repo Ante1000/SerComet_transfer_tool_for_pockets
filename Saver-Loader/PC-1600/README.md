@@ -1,29 +1,36 @@
-# Saver/Loader for the Sharp PC-1600 (V5.0: any length, 9600 bps; V4.0 below as the fallback)
+# Saver/Loader for the Sharp PC-1600 (V5.0, 9600 bps, programs of any length)
 
-**V5.0 (new, emulator-tested, not yet tried on the machine):** `Basic/sl_v5.0.txt` (installer) + `asm/uart1600_sl5.asm`: SAVE `CALL &EC00,X` and LOAD `CALL &ED00,X` in the block of the module 3 (it survives NEW / NEW0 / power off); the program is walked / stored by the ROM's own routines, so **programs of any length across all the memory banks** (RAM modules, M mode) work.
-9600 bps fixed; the host must keep **3 ms of silence after every program line** (`tools/sl5_host.py`, SerComet: 9600 and a delay per line). Details: `ROM_analysis_SL.md` section 5, test T17 in `TESTS_modules.md`, `tools/verify_sl5.py` (needs the ROM images, which are not in the repository).
+LOAD and SAVE of BASIC programs through the software UART (8N1, **fixed 9600 bps**; TX = PC7 pin 29, RX = PB2 pin 27 of the 15-pin connector CN9, TTL levels), for SerComet (target PC-1600, Software Serial).
+The loader uses the PC-1600's own ROM routines, so programs **of any length across all the memory banks** (RAM modules in M mode, CE-1600M) are saved and loaded.
+The code lives in the block of the module 3 (`&EC00`-`&EFFF`, 1 KB taken from the BASIC memory) and **survives `NEW`, `NEW0` and power off**. OLD and NEW ROM revisions are recognized by the installer.
+**Status: tested in a Z-80 emulator with the real ROM images; the tests on the machine are in progress** (see `TESTS_modules.md`, T17).
 
-V4.0 (the rest of this file):
-
-LOAD and SAVE (the addresses are shown by the installer; `CALL &xxxx`) of BASIC programs through the software UART (8N1; TX = PC7, RX = PB2), for SerComet (target PC-1600, Software Serial).
-The file is the bytes of the BASIC program (tokens) and one checksum byte. A BASIC installer puts the Z-80 code in the machine-language area and
-patches the delays for the chosen speed (ENTER = 9600).
+![PC-1600 connected to the FTDI cable and SerComet](../../img/pc1600_uart_connection.png)
 
 | File | Contents |
 |---|---|
-| `Basic/sl_v4.0.txt` | the BASIC installer V4.0 (asks for the speed, shows INSTALLING, ends with the addresses `CALL&xxxx` for LOAD and SAVE) |
-| `wav/sl1600_mode0_CE-1600P.wav` | the installer as a tape recording for the PC-1600 in MODE 0 (`LOAD "CAS:SL1600"`; the BASIC text as an ASCII file in 256-byte blocks like `uart1600.wav` of the old repository, 6 s leader tone before every block, about 100 s; made with `bin2wav -t txt -p 1600 -s 6 -nSL1600 sl_v4.0.txt`) |
-| `wav/sl1600_mode1_CE-150.wav` | the same program in the PC-1500 tape format (MODE 1, CE-150 / PC-1500 `CLOAD`, 6 s leader tone, about 2.5 min); **confirmed: it can be loaded in MODE 1 and run in MODE 0** (see below) |
-| `Basic/sl_v3.2.txt`, `asm/uart1600_sl_v3.2.asm` | the previous version V3.2 (code fixed at `&C100` / `&C200`; programs up to about 10 KB when the BASIC memory starts in an extension module) |
-| `Basic/sl_v2.1.txt`, `asm/uart1600_sl_v2.1.asm` | the old version V2.1 (fixed 19200 bps), kept as a working fallback |
-| `asm/uart1600_sl.asm` | the source of SAVE and LOAD (position independent, no buffer; assembler `z80asm`) |
-| `tools/build_sl.py` | builds `Basic/sl_v4.0.txt` from the source |
-| `tools/verify_sl.py` | emulator test (`pip install z80`), with `tools/verify_listing.py` |
-| `Basic/sl_v5.0.txt`, `asm/uart1600_sl5.asm`, `tools/build_sl5.py`, `tools/verify_sl5.py`, `tools/sl5_host.py` | V5.0: installer, source, installer builder, emulator test with the real ROM, host script (send / receive with the line pause) |
-| `ROM_analysis_SL.md` | what the PC-1600 ROM (disassembly) already does for LOAD / SAVE of long programs: the basis of the chain-aware SL |
-| `Basic/tst_chain.bas`, `asm/tst_walk.asm`, `tools/gen_tst_chain.py`, `tools/verify_walk.py` | T16: read-only walker of the program chain (see `TESTS_modules.md`) |
-| `Basic/testlong_*.bas`, `longtest.bas`, `tools/make_testprog.py` | long test programs |
-| `Basic/tokentest*.txt/.img` | test files of the tokenizer |
+| `Basic/sl_v5.0.txt` | the BASIC installer V5.0 (send it with SerComet in the RS-232 text mode, or type it) |
+| `asm/uart1600_sl5.asm` | the source (Z-80, `z80asm`), 475 bytes |
+| `tools/build_sl5.py` | builds the installer from the source |
+| `tools/verify_sl5.py` | emulator test with the ROM images (`pip install z80`; the images are not in the repository) |
+| `tools/sl5_host.py` | a small command line host (send / receive with the line pause) for tests without SerComet |
+| `ROM_analysis_SL.md`, `TESTS_modules.md` | how the ROM routines are used; the test procedures (T16 chain walker `Basic/tst_chain.bas`, T17 the SL) |
+
+## Using
+
+1. `NEW0` (empty memory: the installer allocates the block and moves the BASIC areas), send `Basic/sl_v5.0.txt` and `RUN`. It checks the ROM, allocates `&EC00`-`&EFFF` and shows
+   `SAVE: ADR &EC00` and `LOAD: ADR &ED00` (`X=1 OK 2 ERR 3 NIL 4 FULL`). `UNKNOWN ROM` = another ROM revision: nothing is changed. After that `NEW` and `NEW0` are allowed: the code stays.
+2. SerComet: target **Sharp PC-1600**, **Software Serial** (9600 bps and the pause after every program line are fixed), open the port.
+3. **Save** (PC-1600 to PC): `X=0 : CALL &EC00,X` (RUN mode, direct command). SerComet receives the file by itself (`X` = 1 when done).
+4. **Load** (PC to PC-1600): `NEW`, `X=0 : CALL &ED00,X`, then **Send** in SerComet within 30 s. `X`: 1 = loaded, 2 = format or checksum error, 3 = nothing received, 4 = does not fit; after 2 or 4 the program area is left empty.
+   The PC-1600 finishes 0.5 s after the last byte. SerComet sends the program line by line with a pause of 3 ms after every line (the ROM stores the line meanwhile; 40 KB takes about 8 s more).
+
+The file is the program lines as they are in the memory (tokens) and one checksum byte (the sum of all bytes modulo 256).
+
+## Older versions
+
+V4.0 (1200 to 19200 bps, code behind the installer text, programs up to about 12 KB; `Basic/sl_v4.0.txt`, `asm/uart1600_sl.asm`, `tools/build_sl.py`, `tools/verify_sl.py`) and V3.2 / V2.1 are kept as working fallbacks.
+The V4.0 installer can be loaded from tape (below).
 
 ## Installing the loader from tape
 
