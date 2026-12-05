@@ -27,6 +27,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_ptr.bas` | T2/T10: `MEM`, the pointers / module tables, the reserve boundary; the rows go to `COM1:` (`O = 1`) |
 | `tst_map.bas` | T12a: runs of equal bytes in `E000`-`FFFF` to COM1: |
 | `tst_alloc.bas` | T13: allocates a block with `CALL 02DF` (EXROM 3), fills it with a pattern and reports the table `F02E`-`F055` and the damage (COM1:) |
+| `tst_seg.bas` | T14: allocates the segments 1, 2, 3 (256 bytes each) with `CALL 02DF`, keys A/F/C/I, results on the display |
 | `tst_hole.bas` | T12b: pattern fill / check of a region (`EE00`-`EFFF`), `DIM` filling of the memory |
 | `tst_mark.bas` | T10/T11b: writes `5A` at `C0C5` and `A5` at the last byte of the reserve (`C000+n-1`); run right after `NEW "S0:",&n` |
 | `tst_bx_install.bas` | puts the helper **BX** (112 bytes, source `asm/bx.asm`) at `&C200`; BX reads or writes bytes of the window 8000H-BFFFH of any bank through the ROM routines BANKREAD / BANKSET and restores the old bank |
@@ -225,6 +226,15 @@ Dangerous: do not press **F** before **A** (the block would not exist and the pa
 * Pattern after `F`: `DAMAGED 0`, and it stayed 0 after: `MAXFILES=3` (`MEM` 8556, `F04E` = `E98D`: only the file buffers moved), `INIT "COM1:"`, `NEW0` + typing (`MEM` 9383), `NEW "S0:",&400` + typing (`MEM` 8556). **The block is NOT touched by NEW0, NEW "S0:", MAXFILES, INIT COM1:.**
 * The test with the 32 KB module (step 6) was done with the OLD `testlong_26k_dump.bas` (the last row `EE00-EFFF DAMAGE...` is the old label; the file of the commit `8de6f74` prints `DMG n (the label is short: the display shows 16 characters)`), so it is to be repeated: A and F first (with the module and `NEW "S0:",&2000`), then load the new file and `RUN 9200`.
 * The block `EE00`-`EFFF`: SAVE at `EE00`, LOAD at `EF00` is possible with D = 512; the installer must be run only on an empty program memory with only the standard variables (the allocation moves the areas below), and after a total reset it must be done again (the check: `F032`-`F035` give `end+1` and `start`; code present: a checksum).
+
+## T14 - the final test of the segments 1, 2, 3 (`tst_seg.bas`, 49 lines)
+One program, keys: **A** allocates three segments of `D` = 256 bytes each (`CALL 02DF` with C = 1, 2, 3; the 22-byte call code is poked to `FD80`, the unused Japan-mode area, so no `NEW "S0:"` is needed), **F** fills them with an address pattern (`FILLING` / `FILLED`),
+**C** checks them (`CHECKING`, then `S1 EF00 DMG 0` = start address of the segment and the number of damaged bytes, `CHECKED`), **I** shows `MEM` and the three address ranges. After a total reset only **A** (once) and **F** are needed again.
+Expected layout after **A**: S1 `EF00`-`EFFF`, S2 `EE00`-`EEFF`, S3 `ED00`-`EDFF` (S1 is the top one; `MEM` drops by 768). The program uses only the standard variables (A-Z, A$-Z$) so that the allocation has nothing to move.
+Procedure: `NEW0` (and the modules as you want), type or send `tst_seg.bas`, `RUN`, **I** (all `NONE`), `RUN`, **A**, `RUN`, **I** (the three ranges), `RUN`, **F**, `RUN`, **C** (expected `DMG 0` x3).
+Then the events, one by one; after each: `RUN`, **C** (write down the three numbers; if a segment is damaged, `RUN`, **F** again before the next event; a program lost by `NEW0` is typed / sent again first):
+off/on; `NEW`; `NEW0`; `NEW "S0:",&400`; `MAXFILES=1`, `MAXFILES=5`; `INIT "COM1:",1024`; `SETCOM`, `LPRINT` / `SAVE "COM1:"`; the CE-1600P (printer) connected and `LPRINT` to it, then disconnected; the floppy CE-1600F, if you have it; the card
+(CE-161, the 32 KB module) put in / taken out (power off) and `INIT "S1:","M"` / `"F"`; `BSAVE` / `BLOAD`, `FILES`; a long program (the 26 KB test) loaded; the RESET button (not the total reset). The segment with the fewest `DMG` wins (the SL goes to the most robust one; if S1 and S2 survive, the loader can take both: 512 bytes).
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
