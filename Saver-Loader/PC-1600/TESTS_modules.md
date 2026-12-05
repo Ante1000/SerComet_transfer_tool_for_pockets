@@ -27,6 +27,7 @@ Send the results back as typed numbers or a photo of the display. **Nothing here
 | `tst_ptr.bas` | T2/T10: `MEM`, the pointers / module tables, the reserve boundary; the rows go to `COM1:` (`O = 1`) |
 | `tst_map.bas` | T12a: runs of equal bytes in `E000`-`FFFF` to COM1: |
 | `tst_alloc.bas` | T13: allocates a block with `CALL 02DF` (EXROM 3), fills it with a pattern and reports the table `F02E`-`F055` and the damage (COM1:) |
+| `tst_seg3.bas` | T15: only the segment 3 (D = 1024): keys A/F/C/I/R/S, results on the display, R = report to COM1: |
 | `tst_seg.bas` | T14: allocates the segments 1, 2, 3 (256 bytes each) with `CALL 02DF`, keys A/F/C/I, results on the display |
 | `tst_hole.bas` | T12b: pattern fill / check of a region (`EE00`-`EFFF`), `DIM` filling of the memory |
 | `tst_mark.bas` | T10/T11b: writes `5A` at `C0C5` and `A5` at the last byte of the reserve (`C000+n-1`); run right after `NEW "S0:",&n` |
@@ -242,6 +243,20 @@ off/on; `NEW`; `NEW0`; `NEW "S0:",&400`; `MAXFILES=1`, `MAXFILES=5`; `INIT "COM1
   S3 (the bank-3 ROM module is present: `F0AE` = `10`) kept its size and moved to the top. But the later `DMG 256` results carry no information: S3 was not filled again after the first damage. **The events after the first one have to be repeated with a fill before each.**
 * Corrected cycle for EVERY event (key **S** = allocate when missing + fill + check, one key): `RUN`, **S** (must show `DMG 0` x3), then the event, then `RUN`, **I** (do the three ranges still exist?) and `RUN`, **C**. If the event damages or removes something, note it and start the next event again with `RUN`, **S**.
   Do the events ONE AT A TIME, starting with the power off / on, so that we know which event released the segments 1 and 2.
+
+## T15 - the segment 3 only (`tst_seg3.bas`, 81 lines)
+S3 is the only segment that survives power-off with its data (T14: after the power-off the block moves to `F000` - size, the data move with it; S1 and S2 are released). `tst_seg3.bas` tests only `C` = 3 with `D` = 1024 (line 20), the planned size of the SL (`EC00`-`EFFF`).
+Keys: **A** allocates (`ALLOCATING`, `ALLOC DONE`, `MEM`), **F** fills (`FILLING`, `FILLED`; the pattern depends on the position in the block, so a moved block stays valid), **C** checks (`CHECKING`, `S3 EC00-EFFF`, `DMG n`), **I** info (`MEM`, `S3` range, `F0AE`/`F0AF` ROM bits,
+`F123`/`F125` slot coding: `F` = M, `0` = P, `1` = F, `2` = S in the low nibble), **R** the full report to COM1: (1200 baud, as before: the module tables `F015`-`F02C`, `F02E`-`F055`, `F0AE`, `F123`, `F1D6`, `FE3C`, the range, `DMG`, first damaged address, 16 bytes at the start and at the end of the block;
+it sets `SETDEV "COM1:",KI,PO`), **S** = **A** + **F** + **C**. Each screen has at most 4 lines and waits for a key. Only the standard variables are used.
+Cycle for every event: `RUN`, **S** (must give `DMG 0`), the event, then `RUN`, **I** and `RUN`, **C**; write down the range and `DMG`. A program lost by `NEW0` is loaded again first.
+**Configuration 1 - the bare PC-1600** (no cards): `NEW0`, load the program, then the events: switch off / on; `NEW`; `NEW0`; `NEW "S0:",&400`; the RESET button.
+**Configuration 2 - the 32 KB module in slot 1**: power off, insert it, on; `NEW "S0:",&1000`, `INIT "S1:","M"`, `NEW0`, `PRINT MEM` (about 44090), load the program, **S**. Events: off / on; `NEW0`; the card taken out (power off, power on, **I** and **C**) and put in again; `INIT "S1:","F"` (the card becomes a RAM disk) and
+back to `"M"` (`NEW "S0:",&1000` first when the INIT says error 103); `SAVE` / `LOAD` / `FILES` on S1:; RESET.
+**Configuration 3 - the CE-1600M in slot 2** (alone, then together with the 32 KB module in slot 1): as in 2 with `INIT "S2:","M"`; events: off / on; `NEW0`; taken out and put in; `INIT "S2:","F"` / `"M"`; RESET.
+**Configuration 4 (if the printer works)** the CE-1600P connected with the power off, then `LPRINT`; **I**, **C**; then disconnected.
+**The long program**: the new `testlong_26k_dump.bas` (the last row `DMG n` now checks S3 by the same pattern): with the 32 KB module, **S** first, then `NEW "S0:",&2000`, load the long program (about 6 minutes), `RUN`, `RUN 9200`; the program is lost by the load of course, so the check is its last row.
+Send me for each event: the result of **I** (the S3 range, `MEM`) and of **C** (`DMG`), and the **R** report once per configuration (after the first **S**) and once after the first event that changes the range or damages the block.
 
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
