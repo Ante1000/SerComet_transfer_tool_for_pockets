@@ -1,4 +1,9 @@
-# Saver/Loader for the Sharp PC-1600 (V4.0, 1200 to 19200 bps)
+# Saver/Loader for the Sharp PC-1600 (V5.0: any length, 9600 bps; V4.0 below as the fallback)
+
+**V5.0 (new, emulator-tested, not yet tried on the machine):** `Basic/sl_v5.0.txt` (installer) + `asm/uart1600_sl5.asm`: SAVE `CALL &EC00,X` and LOAD `CALL &ED00,X` in the block of the module 3 (it survives NEW / NEW0 / power off); the program is walked / stored by the ROM's own routines, so **programs of any length across all the memory banks** (RAM modules, M mode) work.
+9600 bps fixed; the host must keep **3 ms of silence after every program line** (`tools/sl5_host.py`, SerComet: 9600 and a delay per line). Details: `ROM_analysis_SL.md` section 5, test T17 in `TESTS_modules.md`, `tools/verify_sl5.py` (needs the ROM images, which are not in the repository).
+
+V4.0 (the rest of this file):
 
 LOAD and SAVE (the addresses are shown by the installer; `CALL &xxxx`) of BASIC programs through the software UART (8N1; TX = PC7, RX = PB2), for SerComet (target PC-1600, Software Serial).
 The file is the bytes of the BASIC program (tokens) and one checksum byte. A BASIC installer puts the Z-80 code in the machine-language area and
@@ -14,6 +19,7 @@ patches the delays for the chosen speed (ENTER = 9600).
 | `asm/uart1600_sl.asm` | the source of SAVE and LOAD (position independent, no buffer; assembler `z80asm`) |
 | `tools/build_sl.py` | builds `Basic/sl_v4.0.txt` from the source |
 | `tools/verify_sl.py` | emulator test (`pip install z80`), with `tools/verify_listing.py` |
+| `Basic/sl_v5.0.txt`, `asm/uart1600_sl5.asm`, `tools/build_sl5.py`, `tools/verify_sl5.py`, `tools/sl5_host.py` | V5.0: installer, source, installer builder, emulator test with the real ROM, host script (send / receive with the line pause) |
 | `ROM_analysis_SL.md` | what the PC-1600 ROM (disassembly) already does for LOAD / SAVE of long programs: the basis of the chain-aware SL |
 | `Basic/tst_chain.bas`, `asm/tst_walk.asm`, `tools/gen_tst_chain.py`, `tools/verify_walk.py` | T16: read-only walker of the program chain (see `TESTS_modules.md`) |
 | `Basic/testlong_*.bas`, `longtest.bas`, `tools/make_testprog.py` | long test programs |

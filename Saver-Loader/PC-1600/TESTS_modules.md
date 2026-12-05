@@ -284,6 +284,15 @@ then `NEW`, load `tst_chain` again, `RUN`, and only **W** / **R** (never **X** /
 each non-last block has a `0000` mark and the first line of the next block is at 8000; the table `ADTBL` / the entries in `BK EN` are consecutive; the free bytes between the mark and BFFF are smaller than the longest line (this is the ROM's rule that LOAD has to copy); in the last block `FIRST` = 8000 or the start of the program;
 `PS` / `PE` agree with the start / end; the VARPTR and the end of the program (`MEM` = VARPTR - end) are consistent; `ROM ... SAME`. Anything that differs (an unknown block, a mark inside a block, `AGREE` 0, status 3 - 5) is exactly what the SL must handle, so please send it.
 
+## T17 - the Saver/Loader V5.0 (`Basic/sl_v5.0.txt`, 9600 bps, ROM routines) on the PC-1600
+Emulator: `python3 tools/verify_sl5.py <directory of the ROM images>` (OLD) and `... <directory of NEW> new` (all ok). **On the machine nothing has been tried yet.**
+1. `NEW0`; send `Basic/sl_v5.0.txt` (1200 bps as the earlier installers), `RUN`. It checks the ROM (otherwise `UNKNOWN ROM` and nothing is changed), allocates the block of the module 3 (D = 1024, `EC00`-`EFFF`; it survives `NEW`, `NEW0`, power off) and prints
+   `SAVE CALL &EC00` / `LOAD CALL &ED00`; `X` = 1 ok, 2 error, 3 nothing received, 4 does not fit. Send the printed text if it says something else (`DATA ERROR`, `BLOCK AT xxxx`).
+2. SAVE: the PC (`python3 tools/sl5_host.py recv COMx out.img`, 9600 8N1) must be ready, then on the PC-1600 `X=0 : CALL &EC00,X` (as a direct command, in RUN mode); expected: `out.img` = the program (the check: `checksum ok`), `X` = 1. First a small program, then `testlong_6k.bas`.
+3. LOAD: `NEW`, `CALL &ED00,X`, then on the PC `python3 tools/sl5_host.py send COMx program.img` (the host pauses 3 ms after every line); expected `X` = 1, `LIST` and `RUN` work (`testlong_6k`: `errors 0`, size 6133). Then without the pause (change `GAP` in the script to 0): expected `X` = 2 (it proves that the pause is needed).
+4. Round trip: SAVE of what was just loaded gives the same file. After `NEW0` the SL is still there (`CALL &ED00` again).
+5. A big program (needs a RAM module in M mode): `testlong_15k.bas`, `testlong_26k_dump.bas`: SAVE and LOAD through the chain of blocks; send the **tst_chain** report (T16) of the loaded program and tell me what `LIST` / `RUN` show.
+
 ## What the results decide
 * The loader code can stay in the main RAM through `NEW0` when nothing overwrites it: with an extension module programs go to the module first; without one `C000`-`C0C4` (197 bytes) is the candidate.
 * T6 yes: the code lives in the module, a short stub copies it into the main RAM.

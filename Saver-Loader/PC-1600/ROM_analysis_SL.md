@@ -75,3 +75,16 @@ The RX is bit-banged (PB2). V4.0 stores one byte in ~60 T between the stop bit m
 * S1/S2 (program modules): `LOADEND` writes the length into the module header (+5/+6) and the attribute bit; the write protection (`WPTITLE`, `PASWPTST`, error 24) is checked by `K_LOAD`;
   first version: S0 only (TITLE = 0), error for TITLE > 0;
 * interrupts: bit-banging runs under `DI` as now; `RESTBANK` before `EI`.
+
+## 5. Result: SL V5.0 (`asm/uart1600_sl5.asm`, 475 bytes, `Basic/sl_v5.0.txt`)
+Since the user's ROM is the OLD revision (T16: signatures match) and the ROM images (OLD and NEW) are available, the SL **calls the ROM routines** (hidden BASIC ROM = page 1 with port 31H bits 1-3 = 3 and
+port 3DH = 0, as the ROM's own `CALLB3BX` does; both ports and the mirror F07DH are restored): `PRGRANGE`, `SAVENEXTLN`, `LOADRANGE`, `LOADSTORE`, `LOADEND`; the five addresses are in a jump table at ECF0H that the BASIC installer patches
+(OLD: 7098 6C5E 70E5 6F59 6FC6, NEW: 71B3 6D79 7200 7074 70E1; the installer recognizes the revision by 4 bytes of page 0, otherwise it refuses). Own code: the commons frame (registers, ports, DI), the TX byte (9600 bps), the RX byte, the line buffer
+(EE00H, up to 259 B) and the glue. SAVE: `PRGRANGE`, then `SAVENEXTLN` until Z (end) - the lines are sent as they come, one checksum byte. LOAD: a line is received into the buffer (3 header bytes + length bytes, no work between the bytes except the store and the sum),
+then `LOADSTORE` stores it (closing the block with `00 00` and going to the next one when it does not fit), at the end the checksum is tested and `LOADEND` finishes (FF, PRGEND, PRGBANKE, VARPTR, FE3C, CURTOP, LBCUR);
+after an error 2 / 4 the program area is made empty (`PRGRANGE` + `LOADEND` without a line).
+**Tested** (`tools/verify_sl5.py`, a Z-80 emulator with the REAL ROM images of both revisions; the images are not in the repository): SAVE and LOAD in the internal RAM, a chain of two blocks (banks 1 and 2, `0000` mark, 719 lines), round trip LOAD then SAVE,
+lines of 250 bytes over the block end, wrong checksum, nothing received, does not fit (error 22 of the ROM -> status 4), a file that stops inside a line; the bit rate window of the receiver 0.95-1.05 of 9600 bps, SAVE is read by an ideal receiver at 0.94-1.055.
+**Host pause measured:** a line needs 0.5 ms (80 bytes: 1.0 ms, 133: 1.5 ms, 250: 2.0 ms) between its last byte and the first byte of the next one (`LDIR` of the ROM, 21 T per byte), so **3 ms after every line** is the rule (2500 lines = 7.5 s for 40 KB). A shorter pause gives status 2.
+**Not tested on the PC-1600 yet:** everything above runs in the emulator only. Open: S1 / S2 (TITLE > 0) is handled by the same ROM routines but not tested; a program that spills from a module into block 5 (internal RAM): the ROM sets XX = 8000H after the block close
+even for block 5 (`***?` in the ROM's own comment).
