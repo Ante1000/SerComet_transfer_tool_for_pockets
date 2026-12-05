@@ -24,8 +24,8 @@
 320 IF Q <= P THEN PRINT "S";C;" NONE" : GOTO 380
 330 Y = 0
 340 FOR J = 0 TO Q - P - 1
-350 I = P + J
-360 IF PEEK (I) <> I - 251 * INT (I / 251) THEN LET Y = Y + 1
+350 I = P + J : X = J + 53 * C
+360 IF PEEK (I) <> X - 251 * INT (X / 251) THEN LET Y = Y + 1
 365 NEXT J
 370 Z = P : GOSUB 800 : PRINT "S";C;" ";H$;" DMG ";Y
 380 NEXT C
@@ -47,8 +47,8 @@
 560 IF Q <= P THEN LPRINT "S";C;" NONE" : GOTO 595
 565 Y = 0 : F = 0
 570 FOR J = 0 TO Q - P - 1
-572 I = P + J
-574 IF PEEK (I) = I - 251 * INT (I / 251) THEN 580
+572 I = P + J : X = J + 53 * C
+574 IF PEEK (I) = X - 251 * INT (X / 251) THEN 580
 576 Y = Y + 1 : IF F = 0 THEN LET F = I
 580 NEXT J
 582 Z = P : GOSUB 800 : T$ = H$ : Z = Q - 1 : GOSUB 800
@@ -77,6 +77,6 @@
 1100 FOR C = 1 TO 3 : GOSUB 700
 1110 IF Q <= P THEN PRINT "S";C;" NONE" : GOTO 1150
 1120 FOR J = 0 TO Q - P - 1
-1130 I = P + J : POKE I, I - 251 * INT (I / 251)
+1130 I = P + J : X = J + 53 * C : POKE I, X - 251 * INT (X / 251)
 1140 NEXT J
 1150 NEXT C : RETURN
