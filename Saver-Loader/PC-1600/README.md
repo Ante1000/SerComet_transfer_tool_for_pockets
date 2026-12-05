@@ -14,6 +14,8 @@ patches the delays for the chosen speed (ENTER = 9600).
 | `asm/uart1600_sl.asm` | the source of SAVE and LOAD (position independent, no buffer; assembler `z80asm`) |
 | `tools/build_sl.py` | builds `Basic/sl_v4.0.txt` from the source |
 | `tools/verify_sl.py` | emulator test (`pip install z80`), with `tools/verify_listing.py` |
+| `ROM_analysis_SL.md` | what the PC-1600 ROM (disassembly) already does for LOAD / SAVE of long programs: the basis of the chain-aware SL |
+| `Basic/tst_chain.bas`, `asm/tst_walk.asm`, `tools/gen_tst_chain.py`, `tools/verify_walk.py` | T16: read-only walker of the program chain (see `TESTS_modules.md`) |
 | `Basic/testlong_*.bas`, `longtest.bas`, `tools/make_testprog.py` | long test programs |
 | `Basic/tokentest*.txt/.img` | test files of the tokenizer |
 

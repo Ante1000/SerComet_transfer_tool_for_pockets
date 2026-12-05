@@ -57,18 +57,19 @@ error 2/4: LOADEND with nothing stored (= NEW)
 ```
 Estimated size: SAVE about 220-260 B, LOAD about 380-460 B (the UART part exists: 176 + 213 B) — fits in the 1024 B block.
 
-## 3. The one real risk: receive timing at 19200 bps
-
+## 3. The one real risk: receive timing, and the decision (9600 bps + a line delay)
 The RX is bit-banged (PB2). V4.0 stores one byte in ~60 T between the stop bit middle and the next start edge (78 T at 19200, 3 MHz).
-`LOADSTORE` needs the whole line and ~0.2-0.9 ms (LDIR 21 T/byte, up to 130 B) and a block close adds ~100 T. Options:
-1. the host pauses ~1 ms after every program line (it knows the line boundaries: number, length, data) — simple, costs about 2.5 s for 40 KB;
-2. a lower baud rate (4800 / 9600) for the chain-aware LOAD;
-3. the PC-1600 TX line (PC7) as a busy signal to a host that watches it (needs host firmware support).
-Recommendation: 1 (and 2 as the fallback). SAVE has no such problem.
+`LOADSTORE` needs the whole line and ~0.2-0.9 ms (LDIR 21 T/byte, up to ~130 B) and a block close adds ~100 T, so it cannot run between the bytes of a line.
+**Decision (the user): one fixed, safe speed of 9600 bps, and the host may insert a delay after every program line (it knows the line boundaries: number, length, data).** SerComet will be adapted accordingly.
+* 9600 bps: a bit = 312 T, a byte = 3125 T = 1.04 ms (the half-bit slack after the stop bit middle is ~156 T).
+* Delay chosen: **2 ms after every program line** (the worst line store, LDIR 133 B + the bookkeeping, is ~1 ms = 3000 T; 2 ms leaves 100 % margin; 40 KB = ~2500 lines = +5 s on top of 43 s of data at 9600).
+* No other speed in the chain-aware LOAD / SAVE (the baud-rate patching of the installer disappears; SAVE has no timing problem but keeps the same speed so one setting serves both).
+* Idea to keep in reserve: when the free space in the block at the line boundary is below the longest possible line (~136 B), close the block early (`00 00`, next block, `XX` = 8000) **during the pause**, so that the stores of a line never have to change the bank in the middle of the bytes. The ROM accepts it (every `0000` ends a block), the waste is at most 136 B per block.
+* Considered and not chosen: a busy signal on PC7 (needs host firmware support).
 
 ## 4. Open points to check before / while coding (all cheap)
 
-* the exact S0 block list on the real machine in each configuration: `PEEK` F1D5-F1DA, F02A-F02C, F864, F899, F865-F868 (a BASIC probe, no machine code);
+* the exact S0 block list on the real machine in each configuration: **T16** (`Basic/tst_chain.bas` with the read-only walker `asm/tst_walk.asm`, see `TESTS_modules.md`): the blocks, the `0000` marks, ADTBL, S0, VARPTR, PRGSTART / PRGEND and the ROM signature (the walker walks the program exactly as the ROM's SAVE does and was verified in an emulator, `tools/verify_walk.py`);
 * block 5 = internal RAM: after a block close the ROM sets `XX` = 8000 even for block 5 (the check of `LOADSTORE` for block 5 is skipped, the ROM marks it `***?`) —
   port it 1:1 and test with the 32 KB module and CE-1600M (long program that spills over);
 * S1/S2 (program modules): `LOADEND` writes the length into the module header (+5/+6) and the attribute bit; the write protection (`WPTITLE`, `PASWPTST`, error 24) is checked by `K_LOAD`;
