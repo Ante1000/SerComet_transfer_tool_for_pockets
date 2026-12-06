@@ -17,7 +17,7 @@ If SerComet saves you time and you like it, click please the picture to buy the 
 ## What it does
 
 - **Send and receive BASIC programs with just one click** through a UART (serial) cable with many models of pocket computers (Sharp, Casio, Canon, TRS-80 / NEC and others).
-- **Software serial port for the Sharp PC-1500(A) and PC-1600**: a fast and convenient way of transferring files. No hardware modification is needed; you only load a machine-language program into a special part of the memory, which then communicates with the PC in the UART standard.
+- **Software serial port for the Sharp PC-1500(A) and PC-1600**: a fast and convenient way of transferring files. No hardware modification is needed; you only load a machine-language program into a special part of the memory, which then communicates with the PC in the UART standard. This tiny program survives NEW0 and reset!
 - **View, Edit, Delete, Rename, Check Basic, Repair, Renumber, Remove REM, Convert**: practical functions for handling BASIC programs.
 - **Check Basic**: a basic check of a listing for a chosen machine (line numbers, repeated numbers, GOTO / GOSUB targets, characters, line length, quotation marks and parentheses, keywords, FOR / NEXT, the program size against the free memory of the computer ...). The rules follow the chosen machine model.
 - **Edit / Repair**: a small editor for BASIC text with a **Repair** for the rules of the chosen machine: empty lines, bad REM lines, incorrect colons (after the line number, doubled, at the end of a line), characters that are not allowed, lines without a number, too long lines, lowercase letters in commands, sorting and repeated line numbers.
