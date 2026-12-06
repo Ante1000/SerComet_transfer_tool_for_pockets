@@ -1,4 +1,4 @@
-# Saver/Loader for the Sharp PC-1500 and PC-1500A, 4800 bps
+# Saver/Loader for the Sharp PC-1500 and PC-1500A, working together with SerComet transfer tool
 
 Fast and convenient LOAD and SAVE of BASIC programs on the Sharp PC-1500(A) through the software UART, instead of a cassette recorder or the audio in/out of a PC.
 The routines work directly in the program memory. This saver/loader works with the SerComet transfer software (also in this repository).
