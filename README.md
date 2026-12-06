@@ -51,10 +51,9 @@ The Software UART Saver/Loaders are small machine-language routines that a short
 [UART7.3 for the PC-1500](https://github.com/Ante1000/Sharp_PC-1500_Software_UART) and
 [UART1600 for the PC-1600](https://github.com/Ante1000/Sharp_PC-1600_Software_UART).
 
-## Building the program
+## Installing the program
 
-Create a Windows Forms project in Visual Studio (.NET Framework 4.7.2), add the files of [`SerComet/`](SerComet) and build. There is nothing else to install.
-The settings are kept in `settings.ini` (next to the program, or in `%AppData%\SerComet`).
+The latest release is available in the **Releases** section (on the right), in both installer and portable versions.
 
 ## Author
 
