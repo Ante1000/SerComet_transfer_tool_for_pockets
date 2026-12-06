@@ -6,6 +6,8 @@ Syntax (one instruction per line, ';' starts a comment):
     BCH+ / BCS+ / BCR+ / BZS+ / BZR+  label   forward branch  (offset counted from the next instruction)
     BCH- / BCS- / BCR- / BZS- / BZR-  label   backward branch
     LOP  UL,label                              loop back to label
+    VEJ n,d   (the ROM's one-byte call n with the inline byte d)    VMJ n    SJP address (absolute call of a ROM routine)
+    ORI (X),imm      ANI / ORI / BII #(address),imm
     name = expression  (constant, may use other constants)   and  .db / .org are not needed.
 Operands may be numbers (decimal, &hex, 0xhex) or constants defined with 'name = value'.
 """
@@ -20,11 +22,12 @@ SIMPLE = {'RIE': [0xFD, 0xBE], 'SIE': [0xFD, 0x81], 'NOP': [0x38], 'REC': [0xF9]
           'STA XH': [0x08], 'STA XL': [0x0A], 'STA YH': [0x18], 'STA YL': [0x1A], 'STA UH': [0x28], 'STA UL': [0x2A],
           'STA (X)': [0x0E], 'STA (Y)': [0x1E],
           'CPA UH': [0xA6], 'CPA UL': [0x26], 'CPA YH': [0x96], 'CPA YL': [0x16], 'CPA XH': [0x86], 'CPA XL': [0x06],
-          'ADC UH': [0xA2], 'ADC UL': [0x22]}
+          'ADC UH': [0xA2], 'ADC UL': [0x22], 'ADC (X)': [0x03], 'SHL': [0xD9], 'LDX Y': [0xFD, 0x18], 'POP X': [0xFD, 0x0A]}
 IMM = {'LDI A': 0xB5, 'LDI XL': 0x4A, 'LDI XH': 0x48, 'LDI YL': 0x5A, 'LDI YH': 0x58, 'LDI UL': 0x6A, 'LDI UH': 0x68,
        'BII A': 0xBF, 'CPI A': 0xB7}
 IMM2 = {'BII #(Y)': [0xFD, 0x5D], 'ANI #(Y)': [0xFD, 0x59], 'ORI #(Y)': [0xFD, 0x5B]}
 ABS = {'LDA': 0xA5, 'STA': 0xAE, 'CPA': 0xA7}
+ABSIO = {'ANI': 0xE9, 'ORI': 0xEB, 'BII': 0xED}     # ANI / ORI / BII #(address),imm : FD op hh ll imm (ME1: the ports at F000H)
 BR = {'BCH': (0x8E, 0x9E), 'BCS': (0x83, 0x93), 'BCR': (0x81, 0x91), 'BZS': (0x8B, 0x9B), 'BZR': (0x89, 0x99)}
 
 
@@ -73,6 +76,17 @@ def assemble(src, consts=None):
             item = ('b', SIMPLE[key]); size = len(SIMPLE[key])
         elif mn[:3] in BR and mn[3:] in ('+', '-'):
             item = ('br', mn[:3], mn[3], op); size = 2
+        elif mn == 'VEJ':
+            a_, b_ = op.split(','); item = ('vej', a_, b_); size = 2
+        elif mn == 'VMJ':
+            item = ('vmj', op); size = 2
+        elif mn == 'SJP':
+            item = ('sjp', op); size = 3
+        elif mn == 'ORI' and op.upper().startswith('(X)'):
+            item = ('i', [0x4B], op.split(',', 1)[1]); size = 2
+        elif mn in ABSIO and re.match(r'#\((?!Y\))', op, re.I):
+            m4 = re.fullmatch(r'#\((.+)\)\s*,\s*(.+)', op)
+            item = ('io', ABSIO[mn], m4.group(1), m4.group(2)); size = 5
         elif mn == 'LOP':
             item = ('lop', op.split(',')[1].strip()); size = 2
         else:
@@ -99,6 +113,12 @@ def assemble(src, consts=None):
         b = None
         if item[0] == 'b': b = list(item[1])
         elif item[0] == 'i': b = list(item[1]) + [num(item[2], syms) & 0xFF]
+        elif item[0] == 'vej': b = [num(item[1], syms) & 0xFF, num(item[2], syms) & 0xFF]
+        elif item[0] == 'vmj': b = [0xCD, num(item[1], syms) & 0xFF]
+        elif item[0] == 'sjp':
+            v = num(item[1], syms); b = [0xBE, (v >> 8) & 0xFF, v & 0xFF]
+        elif item[0] == 'io':
+            v = num(item[2], syms); b = [0xFD, item[1], (v >> 8) & 0xFF, v & 0xFF, num(item[3], syms) & 0xFF]
         elif item[0] == 'abs':
             v = num(item[2], syms); b = [item[1], (v >> 8) & 0xFF, v & 0xFF]
         elif item[0] == 'br':

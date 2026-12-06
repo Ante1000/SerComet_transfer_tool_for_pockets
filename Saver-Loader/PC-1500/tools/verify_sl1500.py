@@ -5,7 +5,9 @@ A small LH5801 simulator (only the instructions the SL uses, with the cycle coun
 the routines with a memory laid out like the BASIC of the PC-1500 (pointers &7864..&7868), records the PC7 output with the cycle
 count of every edge (decoded as 8N1 at 4800 bps) and feeds PB2 / PB0 with a bit stream. Tests: SAVE of programs of different
 lengths, LOAD (also with +-3 % baud error, gaps, a glitch, PB0), checksum error, nothing received, does not fit, exact fit.
-The installer text Basic/sl1500_pc1500.txt is parsed too: its DATA must give exactly the assembled code (and the patched PB0 bytes)."""
+The installer text Basic/sl1500_pc1500.txt is parsed too: its DATA must give exactly the assembled code (and the patched PB0 bytes).
+The routines of the system ROM that the SL calls (VEJ (CC), VEJ (CA), VMJ (A6), DEL_DIM_VAR_1) are run as machine code: their bytes are in ROM_FRAGMENTS
+(identical in A01, A03 and A04; they are compared with the ROM listings PC-1500-A0x.asm when the directory is given in the environment variable PC1500_ROM_DIR)."""
 import os, random, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -16,12 +18,43 @@ CLK = 1.3e6
 SRC = os.path.join(ROOT, 'asm', 'uart1500_sl.asm')
 
 
+# bytes of the ROM routines the SL uses (C000-FFFF; the same in A01, A03, A04) and the vectors that reach them
+ROM_FRAGMENTS = {
+    0xC001: 'fd2a65fda82a68788461042e9a',                       # SA_XREG_2RAM  VEJ (CA): (78dd) := X
+    0xD091: 'a57864ae7899e9789a009a' + 'cc67fb04a1789a84a1789993189a',    # DEL_DIM_VAR, DEL_DIM_VAR_1 (D09C)
+    0xDDC8: 'fd0a45fd880a487845fdc8050afd8a089a',               # LOAD_XREG    VEJ (CC): X := (78dd)
+    0xE451: 'fdedf00b029a',                                     # CHK_BRK      VMJ (A6)
+    0xFFA6: 'e451', 0xFFCA: 'c001', 0xFFCC: 'ddc8'}             # vectors VMJ (A6), VEJ (CA), VEJ (CC)
+
+
+def rom_image():
+    m = bytearray(65536)
+    for a, h in ROM_FRAGMENTS.items(): m[a:a + len(h) // 2] = bytes.fromhex(h)
+    return m
+
+
+def check_rom_listings(d):
+    """compare ROM_FRAGMENTS with the listings PC-1500-A01/A03/A04.asm in the directory d (a01/PC-1500-A01.asm ...)"""
+    for rev in ('a01', 'a03', 'a04'):
+        known = {}
+        for ln in open(os.path.join(d, rev, 'PC-1500-%s.asm' % rev.upper())):
+            mm = re.search(r';\s+([0-9A-F]{4})\s+((?:[0-9a-f]{2})+)(?:\s|$)', ln)
+            if mm and not ln.lstrip().startswith(';'):
+                a = int(mm.group(1), 16)
+                for i in range(0, len(mm.group(2)), 2): known[a + i // 2] = int(mm.group(2)[i:i + 2], 16)
+        ok = all(known.get(a + i // 2) == int(h[i:i + 2], 16) for a, h in ROM_FRAGMENTS.items() for i in range(0, len(h), 2))
+        print('%-48s %s' % ('ROM fragments = listing PC-1500-%s.asm' % rev.upper(), 'ok' if ok else 'FAIL'))
+        if not ok: FAILS.append('ROM listing ' + rev)
+
+
 class Cpu:
     def __init__(self, mem, rx=(), rxmask=4):
         self.m = mem; self.a = 0; self.x = 0x1234; self.y = 0x5678; self.u = 0x9ABC; self.c = 0; self.z = 0; self.ie = 1
         self.s = 0x7BF0; self.p = 0; self.now = 0; self.tx = []; self.txl = 1; self.rx = list(rx); self.ri = 0; self.lvl = 1
         self.rxmask = rxmask; self.io = [0] * 16; self.io[8] = 0x80
         self.wranges = [(0x4000, 0x4800), (0x7600, 0x8000)]      # writable memory (a PC-1500A with CE-161: 0000-57FF)
+        for a, h in ROM_FRAGMENTS.items(): self.m[a:a + len(h) // 2] = bytes.fromhex(h)
+        self.brk_at = None; self.brk_done = False; self.polls = 0
 
     # --- memory (ME0: RAM 4000-47FF, 7600-7FFF; ME1: LH5811 ports F000-F00F)
     def rd(self, a): return self.m[a & 0xFFFF]
@@ -31,6 +64,8 @@ class Cpu:
             if lo_ <= a < hi_: self.m[a] = v & 0xFF
     def rd1(self, a):
         a &= 15
+        if a == 11 and self.brk_at is not None and not self.brk_done and self.now >= self.brk_at:
+            self.io[11] |= 2; self.brk_done = True              # the BREAK key (flag of the LH5811)
         if a == 15:
             while self.ri < len(self.rx) and self.rx[self.ri][0] <= self.now: self.lvl = self.rx[self.ri][1]; self.ri += 1
             return self.rxmask if self.lvl else 0
@@ -106,8 +141,36 @@ class Cpu:
             b0 = self.a & 1; self.a = (self.a >> 1) | (0x80 if self.c else 0); self.c = b0; self.z = 1 if self.a == 0 else 0; return 8
         if o == 0xD5:                                               # SHR
             b0 = self.a & 1; self.a >>= 1; self.c = b0; self.z = 1 if self.a == 0 else 0; return 8
+        if o == 0x65: ld(self.rd(self.u)); self.u = (self.u + 1) & 0xFFFF; return 6                  # LIN U
+        if o == 0x61: self.wr(self.u, self.a); self.u = (self.u + 1) & 0xFFFF; return 6             # SIN U
+        if o == 0x2E: self.wr(self.u, self.a); return 6                                              # STA (U)
+        if o == 0x03: self.a = self.add(self.a, self.rd(self.x), self.c); return 7                   # ADC (X)
+        if o == 0xD9:                                                                                # SHL
+            b7 = self.a >> 7; self.a = (self.a << 1) & 255; self.c = b7; self.z = 1 if self.a == 0 else 0; return 8
+        if o == 0x4B: i = self.fetch(); v = self.rd(self.x) | i; self.wr(self.x, v); self.z = 1 if v == 0 else 0; return 13   # ORI (X),imm
+        if o == 0xE9:                                                                                # ANI (abs),imm
+            ad = (self.fetch() << 8) | self.fetch(); i = self.fetch(); v = self.rd(ad) & i; self.wr(ad, v); self.z = 1 if v == 0 else 0; return 19
+        if o == 0xA1:                                                                                # SBC (abs)
+            ad = (self.fetch() << 8) | self.fetch(); self.a = self.add(self.a, (~self.rd(ad)) & 255, self.c); return 13
+        if o == 0xBE:                                                                                # SJP
+            ad = (self.fetch() << 8) | self.fetch(); self.push(self.p & 255); self.push(self.p >> 8); self.p = ad; return 19
+        if o == 0xCD or (0xC0 <= o <= 0xF6 and o % 2 == 0 and o not in (0xD0,)):                     # VMJ nn / VEJ (n): a call through the ROM vectors
+            if o == 0xCD: vec = 0xFF00 + self.rd(self.p); self.p = (self.p + 1) & 0xFFFF
+            else: vec = 0xFF00 + o
+            self.push(self.p & 255); self.push(self.p >> 8)
+            self.p = (self.rd(vec) << 8) | self.rd(vec + 1); return 17
         if o == 0xFD:
             o2 = self.fetch()
+            if o2 == 0x0A: self.x = (self.pop() << 8) | self.pop(); return 15                 # POP X
+            if o2 == 0x88: self.push(self.x & 255); self.push(self.x >> 8); return 14           # PSH X
+            if o2 == 0x2A: self.u = (self.pop() << 8) | self.pop(); return 15                 # POP U
+            if o2 == 0xA8: self.push(self.u & 255); self.push(self.u >> 8); return 14           # PSH U
+            if o2 == 0x18: self.x = self.y; return 11                                          # LDX Y
+            if o2 in (0xE9, 0xED):                                                             # ANI / BII #(abs),imm (the ports, ME1)
+                ad = (self.fetch() << 8) | self.fetch(); i = self.fetch(); assert 0xF000 <= ad < 0xF010
+                v = self.rd1(ad) & i
+                if o2 == 0xE9: self.wr1(ad, v); return 23
+                self.z = 1 if v == 0 else 0; return 17
             if o2 == 0x59: i = self.fetch(); v = self.rd1(self.y) & i; self.wr1(self.y, v); self.z = 1 if v == 0 else 0; return 17
             if o2 == 0x5B: i = self.fetch(); v = self.rd1(self.y) | i; self.wr1(self.y, v); self.z = 1 if v == 0 else 0; return 17
             if o2 == 0x5D: i = self.fetch(); self.z = 1 if (self.rd1(self.y) & i) == 0 else 0; return 14
@@ -180,6 +243,8 @@ def memory(start, content, end_ptr, ramh=0x48):
     m = bytearray(65536)
     m[start:start + len(content)] = content
     m[0x7864] = ramh; m[0x7865:0x7867] = start.to_bytes(2, 'big'); m[0x7867:0x7869] = end_ptr.to_bytes(2, 'big')
+    m[0x7869:0x786B] = b'\x11\x11'                 # the "edit start": LOAD sets it to the start of the program, as NEW does
+    m[0x7899] = ramh; m[0x789A] = 0                 # VAR_START: no dimensioned variables
     return m
 
 
@@ -289,7 +354,7 @@ def main():
         c = Cpu(m); c.run(SAVEA)
         got, iss = decode(c.tx)
         exp = p + bytes([sum(p) & 255])
-        ok = got == exp and not iss and c.x == 1 and c.c == 1 and c.ie == 1 and m[start + len(p)] == 0xFF and m[0x7867:0x7869] == (start + len(p)).to_bytes(2, 'big')
+        ok = got == exp and not iss and c.x == 1 and c.c == 1 and c.ie == 1 and c.s == 0x7BF0 and m[start + len(p)] == 0xFF and m[0x7867:0x7869] == (start + len(p)).to_bytes(2, 'big') and bytes(m[start:start + len(p)]) == p and m[0x7865:0x7867] == start.to_bytes(2, 'big')
         check('SAVE %d bytes' % len(p), ok, '(%d cycles = %.2f bit times per byte)' % (c.now, c.now / max(1, len(exp)) / (CLK / 4800)))
     # ---------------- LOAD
     def load(p, f=None, ramh=0x48, consts=None, rxmask=4, edge_kw=None, extra=(), maxc=300_000_000):
@@ -302,7 +367,7 @@ def main():
         p = prog(n) if n else b''
         for kw in ({}, {'err': 0.03}, {'err': -0.03}, {'gap': 3.7}, {'t0': 123457}):
             c, m = load(p, edge_kw=kw)
-            ok = c.x == 1 and bytes(m[start:start + len(p)]) == p and m[start + len(p)] == 0xFF and m[0x7867:0x7869] == (start + len(p)).to_bytes(2, 'big') and c.c == 1 and c.ie == 1
+            ok = c.x == 1 and bytes(m[start:start + len(p)]) == p and m[start + len(p)] == 0xFF and m[0x7867:0x7869] == (start + len(p)).to_bytes(2, 'big') and c.c == 1 and c.ie == 1 and c.s == 0x7BF0 and m[0x7869:0x786B] == start.to_bytes(2, 'big') and m[0x7899] == 0x48 and m[0x789A] == 0
             check('LOAD %d bytes %s' % (len(p), kw or ''), ok, 'X=%d' % c.x)
     p = prog(100)
     c, m = load(p, f=p + bytes([(sum(p) + 1) & 255])); check('LOAD checksum error -> 2, memory empty', c.x == 2 and m[start] == 0xFF and m[0x7867:0x7869] == start.to_bytes(2, 'big'), 'X=%d' % c.x)
@@ -324,6 +389,44 @@ def main():
             last = e
         check('LOAD baud error tolerance %+d%%' % sign, last >= 30, '(up to %+.1f %%)' % (sign * last / 10))
     c, m = load(b'', f=b''); check('LOAD nothing received -> 3 after about 30 s', c.x == 3 and 25 < c.now / CLK < 35, '(%.1f s)' % (c.now / CLK))
+    # ---------------- ROM routines: BREAK, dimensioned variables, edit start
+    p = prog(120)
+    def load_brk(f, brk_at, stale=False, ramh=0x48):
+        cd, lb = assemble()
+        m = memory(start, b'\xff', start, ramh); m[LOADA:LOADA + lb['SAVE']] = cd[:lb['SAVE']]
+        m[start:start + 5] = b'\x00\x0A\x02\x0D\xFF'; m[0x7867:0x7869] = (start + 4).to_bytes(2, 'big')       # an old program: 10 (empty)
+        c = Cpu(m, edges(f) if f else [], 4); c.brk_at = brk_at
+        if stale: c.io[11] = 2
+        c.run(LOADA, 300_000_000)
+        return c, m
+    c, m = load_brk(b'', 5 * int(CLK))
+    check('LOAD BREAK while waiting for the 1st byte -> 3, program untouched', c.x == 3 and 4.9 < c.now / CLK < 5.1 and m[start:start + 5] == b'\x00\x0A\x02\x0D\xFF' and m[0x7867:0x7869] == (start + 4).to_bytes(2, 'big') and c.c == 1 and c.ie == 1 and c.s == 0x7BF0 and not c.io[11] & 2, 'X=%d after %.2f s' % (c.x, c.now / CLK))
+    f = p + bytes([sum(p) & 255])
+    part = f[:60]; t_end = 100000 + 60 * 10 * CLK / 4800            # the sender stops after 60 bytes (the end of the file is the 0.5 s of silence)
+    c, m = load_brk(part, int(t_end + 0.05 * CLK))
+    check('LOAD BREAK in a pause of the file -> 2 at once, memory empty', c.x == 2 and m[start] == 0xFF and m[0x7867:0x7869] == start.to_bytes(2, 'big') and c.s == 0x7BF0 and not c.io[11] & 2 and c.now < t_end + 0.2 * CLK, 'X=%d, %.0f ms after the last byte' % (c.x, (c.now - t_end) / CLK * 1000))
+    c, m = load_brk(part, 10 ** 12)
+    check('LOAD a file that stops after 60 bytes (no BREAK) -> 2 after 0.5 s', c.x == 2 and m[start] == 0xFF and 0.45 < (c.now - t_end) / CLK < 0.6, 'X=%d, %.0f ms' % (c.x, (c.now - t_end) / CLK * 1000))
+    c, m = load_brk(f, 10 ** 12, stale=True)
+    check('LOAD: an old BREAK flag is cleared at the start', c.x == 1 and bytes(m[start:start + len(p)]) == p and c.s == 0x7BF0, 'X=%d' % c.x)
+    c, m = load_brk(f, 3 * int(CLK))                # BREAK pressed after the file: nothing happens
+    check('LOAD: BREAK after the file does no harm', c.x == 1 and bytes(m[start:start + len(p)]) == p, 'X=%d' % c.x)
+    # dimensioned variables: VAR_START is moved to the end of the RAM when the program reaches them (as the ROM does after entering a line)
+    def load_var(vs, p):
+        cd, lb = assemble()
+        m = memory(start, b'\xff', start, 0x48); m[LOADA:LOADA + lb['SAVE']] = cd[:lb['SAVE']]
+        m[0x7899:0x789B] = vs.to_bytes(2, 'big')
+        c = Cpu(m, edges(p + bytes([sum(p) & 255]))); c.run(LOADA)
+        return c, m
+    p = prog(300)
+    c, m = load_var(start + 200, p)
+    check('LOAD over dimensioned variables: they are deleted (VAR_START := RAM end)', c.x == 1 and bytes(m[start:start + len(p)]) == p and m[0x7899] == 0x48 and m[0x789A] == 0, 'X=%d VAR_START=%02X%02X' % (c.x, m[0x7899], m[0x789A]))
+    c, m = load_var(0x4700, p)
+    check('LOAD below dimensioned variables: they stay', c.x == 1 and m[0x7899] == 0x47 and m[0x789A] == 0)
+    c, m = load_var(start + len(p), p)
+    check('LOAD up to the dimensioned variables (checksum byte = VAR_START): they are deleted', c.x == 1 and m[0x7899] == 0x48, 'VAR_START=%02X%02X' % (m[0x7899], m[0x789A]))
+    d = os.environ.get('PC1500_ROM_DIR')
+    if d: check_rom_listings(d)
     # ---------------- installer
     txt = open(os.path.join(ROOT, 'Basic', 'sl1500_pc1500.txt')).read().splitlines()
     data = []

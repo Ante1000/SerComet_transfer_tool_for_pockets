@@ -20,11 +20,11 @@ for SerComet (target PC-1500, Software Serial). The routines work directly in th
 The PC-1500A has 1 KB of RAM for machine language programs at `&7C00`-`&7FFF`.
 1. `NEW0`, enter (or `CLOAD` the tape `SL1500A`) the installer, `RUN`. The RAM expansion does not matter (bare, CE-155, CE-161, 32 KB): the installer needs nothing of it.
 2. ENTER for RX on PB2 (`0` for PB0). It checks that `&7FFF` is a RAM of its own (writes the complement and checks that `&7BFF` does not change; on a PC-1500 without A it stops with
-   `NO ML RAM AT &7C00`), POKEs 312 bytes, reads back every byte (`ML RAM WRITE ERROR`) and checks the sum of the DATA. Then it shows `SL1500 READY 4800 PB2` (or PB0),
+   `NO ML RAM AT &7C00`), POKEs 280 bytes, reads back every byte (`ML RAM WRITE ERROR`) and checks the sum of the DATA. Then it shows `SL1500 READY 4800 PB2` (or PB0),
    `LOAD CALL &7C10 NEW 1ST`, `SAVE CALL &7D00` and `SURVIVES NEW AND NEW0`.
 3. **Save** (PC-1500A to SerComet): `CALL &7D00` (RUN mode). (TEST:`X=0 : CALL &7D00,X` gives X = 1 when done.)
 4. **Load** (SerComet to the PC-1500A): `NEW`, `CALL &7C10`, then Send in SerComet within 30 s. (TEST: `X=0 : CALL &7C10,X`: 1 = loaded, 2 = checksum error,
-   3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty.)
+   3 = nothing received (or BREAK), 4 = does not fit; after 2 or 4 the memory is left empty.) **The BREAK key ends the waiting of LOAD** (see below).
 
 The code stays after `NEW`, `NEW0`, `NEW &n` and after switching the machine off (it is lost with `ALL RESET` or when the batteries are out; keep the tape).
 The BASIC memory is not reduced.
@@ -49,8 +49,30 @@ overwrite the code with the first lines, so **after every `NEW0` the command `NE
 2. Enter (or `CLOAD` the tape `SL1500`) the installer, `RUN`. ENTER for RX on PB2 (`0` for PB0). It shows INSTALLING..., then `SL1500 READY 4800 PB2` (or PB0), the two calls and `AFTER NEW0: NEW &nnnn`.
    Then `NEW`: the routines stay (a plain `NEW` keeps the start of the BASIC).
 3. **Saving programs to Windows PC**: `CALL` SAVE (RUN mode). 
-4. **Load programs from Windows PC**: `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. 
+4. **Load programs from Windows PC**: `NEW`, `CALL` LOAD, then Send in SerComet within 30 s (**BREAK** ends the waiting at once).
 
+
+## Version 2: routines of the ROM, BREAK, sums (280 bytes instead of 312)
+
+The code (`asm/uart1500_sl.asm`) now uses a few routines of the system ROM, which are byte for byte the same in the ROM revisions A01, A03 and A04
+(compared with the ROM listings `PC-1500-A0x.asm`, see `tools/verify_sl1500.py`). They are never called inside a bit loop, so the timing of 4800 bps is not touched:
+
+| ROM | used for |
+|---|---|
+| `VEJ (CC) dd` (DDC8) | `X := (&78dd)`: the start of the program (`&7865`), 2 bytes instead of 8 |
+| `VEJ (CA) dd` (C001) | `(&78dd) := X`: the end pointer (`&7867`) and the edit start (`&7869`, as NEW sets it), 2 bytes instead of 8 |
+| `SJP &D09C` (DEL_DIM_VAR_1) | when the received program has reached the **dimensioned variables** (`DIM`), they are deleted as the ROM does after entering a line (before, `VAR_START` stayed inside the program) |
+| `VMJ (A6)` (CHK_BRK, E451) | **BREAK**: the flag of the BREAK key (LH5811, `&F00B` bit 1) is polled once in 256 loops while LOAD waits; it also ends a 0.5 s wait in the middle of a file |
+
+* **BREAK** (LOAD only): nothing received yet: X = 3 and the program is untouched; in a pause of a file: X = 2 and the memory is empty (as after any error). The flag is cleared at the start and at the end of LOAD.
+  While the characters follow one another directly the BREAK key is not polled (the pauses are too short); it works while LOAD waits for the file and in pauses longer than about 7 ms.
+  **The BREAK flag with the interrupts disabled (`RIE`) was tested in the simulator only, not on a real PC-1500.**
+* **Sums:** LOAD adds every received byte into a sum kept on the stack (no register is free in the receive loop) and checks `sum = 2 * checksum byte` at the end,
+  instead of a second pass over the program (about 0.3 s less for 6 KB). SAVE sums the bytes while it sends them (no first pass over the program of about 0.4 s); the checksum byte replaces the end marker
+  `FFH` only for the time of the transmission, as before. The file is the same as before.
+* The ROM routines were run as machine code in the simulator (`tools/verify_sl1500.py`: BREAK while waiting, in a pause, stale flag; `DIM` variables deleted or kept; edit start; with `PC1500_ROM_DIR=<folder with a01 a03 a04>` it also compares the ROM bytes with the listings).
+  Not tried on a real PC-1500 yet.
+* `KT` (stop bit of SAVE) is 19 instead of 26: the end test and the sum are executed between two characters now, a character takes 10.15 bit times as before. All the other timing constants are unchanged.
 
 ## Archive
 
