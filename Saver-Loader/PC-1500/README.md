@@ -8,7 +8,6 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
 
 1. Load the installer: tape recording `wav/sl1500_pc1500a.wav` (**for PC-1500A**) or `wav/sl1500_pc1500.wav` (**for PC-1500 with a RAM module**) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
    - **PC-1500A (bare or with a RAM module):** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM.<br>
-LOAD: `CALL &7C10`, SAVE: `CALL &7D00`. <br>
 No `NEW &nnnn` is needed. 
    - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. <br>
    The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.
