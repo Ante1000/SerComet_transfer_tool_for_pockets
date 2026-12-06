@@ -6,14 +6,13 @@ The routines work directly in the program memory. This saver/loader works with t
 ## How to use
 
 1. Load the installer: tape recording `wav/sl1500_pc1500a.wav` (**PC-1500A**, tape name `SL1500A`) or `wav/sl1500_pc1500.wav` (**PC-1500 with a RAM module**, tape name `SL1500`) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
-   - **PC-1500A:** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM (`&7C10` LOAD, `&7D00` SAVE): no `NEW &nnnn` is needed, it survives `NEW` and `NEW0`.
-   - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**.
+   - **PC-1500A:** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM: **LOAD `CALL &7C10`, SAVE `CALL &7D00`**. No `NEW &nnnn` is needed, the code survives `NEW` and `NEW0`.
+   - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.
 
-   | RAM | RAM start | `NEW` after `NEW0` | LOAD | SAVE |
-   |---|---|---|---|---|
-   | PC-1500 / PC-1500A without a module (6 KB) | `&4000` | `NEW &4300` | `CALL &4100` | `CALL &4200` |
-   | 16 KB CE-161 / 32 KB RAM from `&0000` | `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
-   | other modules | `PEEK &7863` * 256 | RAM start + `&300` | + `&100` | + `&200` |
+     | RAM module | `NEW` after `NEW0` | LOAD | SAVE |
+     |---|---|---|---|
+     | CE-161 16 KB / 32 KB RAM from `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
+     | other modules (RAM start = `PEEK &7863` * 256) | RAM start + `&300` | RAM start + `&100` | RAM start + `&200` |
 
 2. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
 3. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
@@ -34,7 +33,7 @@ The installer checks that `&7FFF` is a RAM of its own (on a PC-1500 without A it
 POKEs 280 bytes and reads every byte back (`ML RAM WRITE ERROR`). The code is lost with `ALL RESET` or when the batteries are out (keep the tape). The memory for BASIC programs is not reduced.
 
 **Result code.** With a variable, `X=0 : CALL &7D00,X` (SAVE) gives X = 1 when done; `X=0 : CALL &7C10,X` (LOAD) gives 1 = loaded, 2 = checksum error,
-3 = nothing received (or BREAK), 4 = does not fit; after 2 or 4 the memory is left empty. (The addresses are those of the PC-1500A; for a module see the table.)
+3 = nothing received (or BREAK), 4 = does not fit; after 2 or 4 the memory is left empty. (For a PC-1500 with a module use the addresses of the table.)
 
 **PC-1500 with a RAM module** (CE-151 4 KB, CE-155 / CE-159 8 KB, CE-161 / CE-163 16 KB or 32 KB). The installer reads the start and the top of the RAM (`PEEK &7863`, `PEEK &7864`) and stops with `NEED RAM MODULE`
 when the RAM is smaller than 4 KB. **LOAD is at RAM start + `&100`, SAVE at + `&200`, the BASIC from + `&300`.** `NEW0` puts the start of the BASIC to RAM start + `&C5`, where the first lines
