@@ -1,22 +1,28 @@
 # Saver/Loader for the Sharp PC-1500 and PC-1500A, 4800 bps
 
-LOAD and SAVE of BASIC programs through the software UART (8N1, fixed 4800 bps; TX = PC7 pin 10, RX = PB2 pin 27 or PB0 pin 9, TTL levels),
-for SerComet (target PC-1500, Software Serial). The routines work directly in the program memory; the bit routines are those of
-[UART7.3](https://github.com/Ante1000/Sharp_PC-1500_Software_UART). The file is the bytes of the BASIC program (tokens) and one checksum byte.
+Szybkio i wygodnie LOAD and SAVE of BASIC programs on Sharp PC-1500(A) through the software UART, zamiast z magentowfonu lub we/wy audio PC! The routines work directly in the program memory i są odporne na NEW i NEW0. This saver/loader works only with SerComet transfer software (also in this repository).
 
-| File | Contents |
-|---|---|
-| `Basic/sl1500_pc1500a.txt`, `wav/sl1500_pc1500a.wav` | installer for the **PC-1500A**: the code goes to the machine language RAM `&7C10` / `&7D00`; **no `NEW &nnnn` needed**, survives `NEW` and `NEW0`. Tape name `SL1500A` |
-| `Basic/sl1500_pc1500.txt`, `wav/sl1500_pc1500.wav` | installer for the **PC-1500** with a RAM module (CE-151, CE-155, CE-159, CE-161, 32 KB...; the RAM is read from the machine, nothing to choose): the code goes to the program RAM, **`NEW &nnnn` after every `NEW0`**. Tape name `SL1500` |
-| `asm/uart1500_sl.asm` | the source (LH5801) of LOAD and SAVE |
-| `tools/lh5801asm.py`, `tools/build_sl1500.py` | a small LH5801 assembler and the installer builder (`python3 tools/build_sl1500.py pc1500` / `pc1500a`) |
-| `tools/pc1500_bas2wav.py` | BASIC text to a tape recording (WAV) for `CLOAD`: `python3 tools/pc1500_bas2wav.py Basic/sl1500_pc1500a.txt wav/sl1500_pc1500a.wav SL1500A` (44.1 kHz, 8 bit, 8 s leader tone, about 2.5 minutes). The tokens CLS, DATA, READ, RESTORE and STEP were added to the tool; the tokenizer reproduces the program of the earlier `sl1500.wav` byte for byte |
-| `tools/verify_sl1500.py` | simulator test of SAVE, LOAD and the installers (about 90 s, Python 3 only) |
+#HOW TO USE#
+1. Download wav/sl1500.wav for Sharp PC-1500(A) or wav/sl1500a.wav Sharp PC-1500(A) 
+2. Zrób w PRO mode: NEW i następnie NEW#nnnn gdzie nnnn jest podane w poniższej tabeli (dopisz do tabeli też PC-1500)
 
-Tested in a simulator (cycle counts of the [pc1500emu](https://github.com/pchambre/pc1500emu) opcode table); **not yet tried on a real PC-1500**
-(the CALL of a small test routine in `&7C00` and in the CE-161 worked on a real PC-1500A).
+| RAM | RAM start | `NEW` after `NEW0` | LOAD | SAVE |
+|---|---|---|---|---|
+| PC-1500A without a module (6 KB) | `&4000` | `NEW &4300` | `CALL &4100` | `CALL &4200` |
+| 16 KB CE-161 / 32 KB RAM from `&0000` | `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
+| other modules | `PEEK &7863` * 256 | RAM start + `&300` | + `&100` | + `&200` |
+3. RUN the installer. Po zainstalowaniu pokazuje adres CALL& do nagrywania z PC-1500(A) do Windows PC (musi być Sercomet zainstalowany) lub LOAD do ładowania z WINdows do pocket computer.
+4. Wyłącz Sharpa i podłącz druty do złącza 60-pin do FTDI adaptera (który w Windows tworzy port COM, wuidoczny w SerComet) według rysunku poniżej. Możesz wpioąć bezpośrednio lub użyć złącza double pine header raster 1mm.
+5. Możesz używać już transferu i przenosić prorgamu w Basic pomiędzy Win PC i Sharp PC-1500(A). Program działa ze stałymi settings (4800bps, 8N1)
 
-## PC-1500A: `Basic/sl1500_pc1500a.txt`
+Tu wklej obraz taki jak ilustruje w Repo "Serial UART PC1500."
+
+
+
+
+
+## FURTHER DETAILS :
+PC-1500A: `Basic/sl1500_pc1500a.txt`
 
 The PC-1500A has 1 KB of RAM for machine language programs at `&7C00`-`&7FFF` (the PC-1500 without A has only a mirror of `&7800`-`&7BFF` there).
 Measured on a real PC-1500A (bare machine and with a CE-161): it is a separate RAM, not a mirror (`&7FFF` is not `&7BFF`); `&7C00` itself cannot be
@@ -52,14 +58,21 @@ overwrite the code with the first lines, so **after every `NEW0` the command `NE
 
 The installer prints the values for your machine.
 
-1. PRO mode: `NEW0`, `NEW &nnnn` from the table (if you do not know it, load the installer and `RUN` it: it stops with `NEW &nnnn IN PRO!`; give that `NEW &nnnn` and load the installer again).
-2. Enter (or `CLOAD` the tape `SL1500`) the installer, `RUN`. ENTER for RX on PB2 (`0` for PB0). It shows INSTALLING..., then `SL1500 READY 4800 PB2` (or PB0), the two calls and `AFTER NEW0: NEW &nnnn`.
-   Then `NEW`: the routines stay (a plain `NEW` keeps the start of the BASIC).
-3. **Save**: `CALL` SAVE (RUN mode). `X=0 : CALL &4200,X` gives X = 1 when done.
-4. **Load**: `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. `X=0 : CALL &4100,X`: 1 = loaded, 2 = checksum error, 3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty.
 
 The BASIC variables are allocated from the top of the RAM downwards; the code is at the bottom, below the BASIC program, so neither the program nor the variables can reach it.
 It is lost by `NEW0` followed by a program (without `NEW &nnnn`), by `NEW 256`, by a faulty `POKE` and when the batteries are out.
+
+
+| File | Contents |
+|---|---|
+| `Basic/sl1500_pc1500a.txt`, `wav/sl1500_pc1500a.wav` | installer for the **PC-1500A**: the code goes to the machine language RAM `&7C10` / `&7D00`; **no `NEW &nnnn` needed**, survives `NEW` and `NEW0`. Tape name `SL1500A` |
+| `Basic/sl1500_pc1500.txt`, `wav/sl1500_pc1500.wav` | installer for the **PC-1500** with a RAM module (CE-151, CE-155, CE-159, CE-161, 32 KB...; the RAM is read from the machine, nothing to choose): the code goes to the program RAM, **`NEW &nnnn` after every `NEW0`**. Tape name `SL1500` |
+| `asm/uart1500_sl.asm` | the source (LH5801) of LOAD and SAVE |
+| `tools/lh5801asm.py`, `tools/build_sl1500.py` | a small LH5801 assembler and the installer builder (`python3 tools/build_sl1500.py pc1500` / `pc1500a`) |
+| `tools/pc1500_bas2wav.py` | BASIC text to a tape recording (WAV) for `CLOAD`: `python3 tools/pc1500_bas2wav.py Basic/sl1500_pc1500a.txt wav/sl1500_pc1500a.wav SL1500A` (44.1 kHz, 8 bit, 8 s leader tone, about 2.5 minutes). The tokens CLS, DATA, READ, RESTORE and STEP were added to the tool; the tokenizer reproduces the program of the earlier `sl1500.wav` byte for byte |
+| `tools/verify_sl1500.py` | simulator test of SAVE, LOAD and the installers (about 90 s, Python 3 only) |
+
+
 
 ## Archive
 
