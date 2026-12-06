@@ -6,7 +6,7 @@ the routines with a memory laid out like the BASIC of the PC-1500 (pointers &786
 count of every edge (decoded as 8N1 at 4800 bps) and feeds PB2 / PB0 with a bit stream. Tests: SAVE of programs of different
 lengths, LOAD (also with +-3 % baud error, gaps, a glitch, PB0), checksum error, nothing received, does not fit, exact fit.
 The installer text Basic/sl1500_pc1500.txt is parsed too: its DATA must give exactly the assembled code (and the patched PB0 bytes).
-The routines of the system ROM that the SL calls (VEJ (CC), VEJ (CA), VMJ (A6), DEL_DIM_VAR_1) are run as machine code: their bytes are in ROM_FRAGMENTS
+The routines of the system ROM that the SL calls (VEJ (CC), VEJ (CA), DEL_DIM_VAR_1) are run as machine code: their bytes are in ROM_FRAGMENTS
 (identical in A01, A03 and A04; they are compared with the ROM listings PC-1500-A0x.asm when the directory is given in the environment variable PC1500_ROM_DIR)."""
 import os, random, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,8 +23,7 @@ ROM_FRAGMENTS = {
     0xC001: 'fd2a65fda82a68788461042e9a',                       # SA_XREG_2RAM  VEJ (CA): (78dd) := X
     0xD091: 'a57864ae7899e9789a009a' + 'cc67fb04a1789a84a1789993189a',    # DEL_DIM_VAR, DEL_DIM_VAR_1 (D09C)
     0xDDC8: 'fd0a45fd880a487845fdc8050afd8a089a',               # LOAD_XREG    VEJ (CC): X := (78dd)
-    0xE451: 'fdedf00b029a',                                     # CHK_BRK      VMJ (A6)
-    0xFFA6: 'e451', 0xFFCA: 'c001', 0xFFCC: 'ddc8'}             # vectors VMJ (A6), VEJ (CA), VEJ (CC)
+    0xFFCA: 'c001', 0xFFCC: 'ddc8'}                             # vectors VEJ (CA), VEJ (CC)
 
 
 def rom_image():
@@ -54,7 +53,6 @@ class Cpu:
         self.rxmask = rxmask; self.io = [0] * 16; self.io[8] = 0x80
         self.wranges = [(0x4000, 0x4800), (0x7600, 0x8000)]      # writable memory (a PC-1500A with CE-161: 0000-57FF)
         for a, h in ROM_FRAGMENTS.items(): self.m[a:a + len(h) // 2] = bytes.fromhex(h)
-        self.brk_at = None; self.brk_done = False; self.polls = 0
 
     # --- memory (ME0: RAM 4000-47FF, 7600-7FFF; ME1: LH5811 ports F000-F00F)
     def rd(self, a): return self.m[a & 0xFFFF]
@@ -64,8 +62,6 @@ class Cpu:
             if lo_ <= a < hi_: self.m[a] = v & 0xFF
     def rd1(self, a):
         a &= 15
-        if a == 11 and self.brk_at is not None and not self.brk_done and self.now >= self.brk_at:
-            self.io[11] |= 2; self.brk_done = True              # the BREAK key (flag of the LH5811)
         if a == 15:
             while self.ri < len(self.rx) and self.rx[self.ri][0] <= self.now: self.lvl = self.rx[self.ri][1]; self.ri += 1
             return self.rxmask if self.lvl else 0
@@ -389,28 +385,7 @@ def main():
             last = e
         check('LOAD baud error tolerance %+d%%' % sign, last >= 30, '(up to %+.1f %%)' % (sign * last / 10))
     c, m = load(b'', f=b''); check('LOAD nothing received -> 3 after about 30 s', c.x == 3 and 25 < c.now / CLK < 35, '(%.1f s)' % (c.now / CLK))
-    # ---------------- ROM routines: BREAK, dimensioned variables, edit start
-    p = prog(120)
-    def load_brk(f, brk_at, stale=False, ramh=0x48):
-        cd, lb = assemble()
-        m = memory(start, b'\xff', start, ramh); m[LOADA:LOADA + lb['SAVE']] = cd[:lb['SAVE']]
-        m[start:start + 5] = b'\x00\x0A\x02\x0D\xFF'; m[0x7867:0x7869] = (start + 4).to_bytes(2, 'big')       # an old program: 10 (empty)
-        c = Cpu(m, edges(f) if f else [], 4); c.brk_at = brk_at
-        if stale: c.io[11] = 2
-        c.run(LOADA, 300_000_000)
-        return c, m
-    c, m = load_brk(b'', 5 * int(CLK))
-    check('LOAD BREAK while waiting for the 1st byte -> 3, program untouched', c.x == 3 and 4.9 < c.now / CLK < 5.1 and m[start:start + 5] == b'\x00\x0A\x02\x0D\xFF' and m[0x7867:0x7869] == (start + 4).to_bytes(2, 'big') and c.c == 1 and c.ie == 1 and c.s == 0x7BF0 and not c.io[11] & 2, 'X=%d after %.2f s' % (c.x, c.now / CLK))
-    f = p + bytes([sum(p) & 255])
-    part = f[:60]; t_end = 100000 + 60 * 10 * CLK / 4800            # the sender stops after 60 bytes (the end of the file is the 0.5 s of silence)
-    c, m = load_brk(part, int(t_end + 0.05 * CLK))
-    check('LOAD BREAK in a pause of the file -> 2 at once, memory empty', c.x == 2 and m[start] == 0xFF and m[0x7867:0x7869] == start.to_bytes(2, 'big') and c.s == 0x7BF0 and not c.io[11] & 2 and c.now < t_end + 0.2 * CLK, 'X=%d, %.0f ms after the last byte' % (c.x, (c.now - t_end) / CLK * 1000))
-    c, m = load_brk(part, 10 ** 12)
-    check('LOAD a file that stops after 60 bytes (no BREAK) -> 2 after 0.5 s', c.x == 2 and m[start] == 0xFF and 0.45 < (c.now - t_end) / CLK < 0.6, 'X=%d, %.0f ms' % (c.x, (c.now - t_end) / CLK * 1000))
-    c, m = load_brk(f, 10 ** 12, stale=True)
-    check('LOAD: an old BREAK flag is cleared at the start', c.x == 1 and bytes(m[start:start + len(p)]) == p and c.s == 0x7BF0, 'X=%d' % c.x)
-    c, m = load_brk(f, 3 * int(CLK))                # BREAK pressed after the file: nothing happens
-    check('LOAD: BREAK after the file does no harm', c.x == 1 and bytes(m[start:start + len(p)]) == p, 'X=%d' % c.x)
+    # ---------------- ROM routines: dimensioned variables, edit start
     # dimensioned variables: VAR_START is moved to the end of the RAM when the program reaches them (as the ROM does after entering a line)
     def load_var(vs, p):
         cd, lb = assemble()

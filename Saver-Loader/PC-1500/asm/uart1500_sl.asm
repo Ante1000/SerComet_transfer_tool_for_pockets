@@ -10,14 +10,12 @@
 ; CALL SAVE,X sends the program (X = 1 when done). CALL LOAD,X waits up to 30 s for a file, stores it from the start of the
 ; program, puts the end marker FFH after the last line and sets the end pointer:
 ; X = 1 ok, 2 checksum error, 3 nothing received, 4 does not fit. After an error 2 or 4 the memory is left empty (as after NEW).
-; The BREAK key ends the waiting of LOAD at once (a flag of the LH5811, polled; the key is cleared again): nothing received -> X = 3 and the
-; program is untouched; in the middle of a file -> X = 2 (or 1 when the file was complete) as after a time-out.
+; (A test of the BREAK key, VMJ (A6) = BII #(&F00B),2, did not work on a real PC-1500 and was removed.)
 ; Type NEW before LOAD (an old program would stay behind the received one only as garbage; NEW also clears the variables).
 ; Without a variable (CALL LOAD) it works too. The code has no buffers and no internal absolute addresses: it can be placed anywhere.
-; ROM routines used (identical in A01, A03, A04; they are reached with the VEJ / VMJ / SJP of the ROM, none is called inside a bit loop):
+; ROM routines used (identical in A01, A03, A04; reached with the VEJ / SJP of the ROM, never inside a bit loop):
 ;   VEJ (CC) dd   at DDC8   X := the 16-bit value at &78dd (high byte first); A := XH; uses 4 bytes of the stack; Y and U unchanged
 ;   VEJ (CA) dd   at C001   the 16-bit value at &78dd := X; A and U are destroyed, X and Y unchanged
-;   VMJ (A6)      at E451   BREAK key pressed?  BII #(&F00B),2: Z = 0 when yes
 ;   SJP &D09C     DEL_DIM_VAR_1: if the end of the program has reached the dimensioned variables (VAR_START, &7899) they are deleted (as the ROM does
 ;                 after entering a program line)
 ; The sum of the received bytes is kept on the stack (no register is free in the receive loop), the sum of the sent bytes in UH.
@@ -35,12 +33,10 @@ PS = &7865
 PE = &7867
 EDT = &7869
 RAMH = &7864
-IFR = &F00B
 DELVAR = &D09C
 ;---------------------------------------------------------------- LOAD
 LOAD:
  RIE                 ; no interrupts (timing!)
- ANI #(IFR),&FD      ; forget an old BREAK
  VEJ &CC,PS          ; X = start of the program
  VEJ &CA,EDT         ; "edit start" := X, as NEW does (A and U are destroyed)
  LDI YH,&F0
@@ -55,8 +51,6 @@ LOAD:
 WH: BII #(Y),BM      ; wait for the idle state (1 = mark)
  BZR+ WL             ; line = mark -> wait for the start bit
  LOP UL,WH
- VMJ &A6             ; BREAK pressed? (once in 256 loops)
- BZR+ DONE
  DEC UH
  BZR- WH
  DEC A
@@ -65,8 +59,6 @@ WH: BII #(Y),BM      ; wait for the idle state (1 = mark)
 WL: BII #(Y),BM      ; wait for the edge 1->0 (start bit)
  BZS+ START          ; line = space -> start bit
  LOP UL,WL
- VMJ &A6             ; BREAK pressed? (once in 256 loops)
- BZR+ DONE
  DEC UH
  BZR- WL
  DEC A
@@ -130,7 +122,6 @@ COM: STA YL          ; the code (Y is free now)
  BCH+ FIN
 NONE: LDI XL,3
 FIN: LDI XH,0        ; X = the code, C=1: BASIC writes X into the variable of CALL LOAD,X
- ANI #(IFR),&FD      ; the BREAK key is used up
  SEC
  SIE                 ; interrupts on again for BASIC
  RTN

@@ -23,7 +23,7 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
 4. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
 5. In SerComet select the PC-1500 target and the COM port. The transfer uses fixed settings (4800 bps, 8N1).
    - **Save** (Sharp to PC): `CALL&nnnn`(address according to the above table), then SerComet automatically receives the file.
-   - **Load** (PC to Sharp): `NEW`,then `CALL&nnnn`(address according to the above table), then Send in SerComet within 30 s. The BREAK key ends the waiting.
+   - **Load** (PC to Sharp): `NEW`,then `CALL&nnnn`(address according to the above table), then Send in SerComet within 30 s.
 
 ![PC-1500A connected to the FTDI cable and SerComet](../../img/connection1_pc1500_ftdi_sercomet.png)
 
@@ -35,10 +35,10 @@ written (it always reads 13), `&7C01` upwards can; the check sum of `&7C01`-`&7F
 CSAVE / CLOAD, LPRINT (CE-150), `NEW0`, `NEW &n`, switching off and on, nor after fitting and removing a working CE-161. The BASIC variables grow downwards
 from the top of the RAM (`&7899/9A`, `&5800` after `NEW0`), so the top of the program RAM is not a safe place; this area is outside of the BASIC memory.
 The installer checks that `&7FFF` is a RAM of its own (on a PC-1500 without A it stops with `NO ML RAM AT &7C00`),
-POKEs 280 bytes and reads every byte back (`ML RAM WRITE ERROR`). The code is lost with `ALL RESET` or when the batteries are out (keep the tape). The memory for BASIC programs is not reduced.
+POKEs 262 bytes and reads every byte back (`ML RAM WRITE ERROR`). The code is lost with `ALL RESET` or when the batteries are out (keep the tape). The memory for BASIC programs is not reduced.
 
 **Result code.** With a variable, `X=0 : CALL &7D00,X` (SAVE) gives X = 1 when done; `X=0 : CALL &7C10,X` (LOAD) gives 1 = loaded, 2 = checksum error,
-3 = nothing received (or BREAK), 4 = does not fit; after 2 or 4 the memory is left empty. (For a PC-1500 with a module use the addresses of the table.)
+3 = nothing received, 4 = does not fit; after 2 or 4 the memory is left empty. (For a PC-1500 with a module use the addresses of the table.)
 
 **PC-1500 with a RAM module** (CE-151 4 KB, CE-155 / CE-159 8 KB, CE-161 / CE-163 16 KB or 32 KB). The installer reads the start and the top of the RAM (`PEEK &7863`, `PEEK &7864`) and stops with `NEED RAM MODULE`
 when the RAM is smaller than 4 KB. **LOAD is at RAM start + `&100`, SAVE at + `&200`, the BASIC from + `&300`.** `NEW0` puts the start of the BASIC to RAM start + `&C5`, where the first lines
@@ -46,10 +46,9 @@ would overwrite the code, hence the `NEW &nnnn` (and not the `NEW 256` of the CE
 The BASIC variables are allocated from the top of the RAM downwards, the code is below the BASIC program, so neither can reach it. The code is lost by `NEW0` followed by a program (without `NEW &nnnn`),
 by `NEW 256`, by a faulty `POKE` and when the batteries are out.
 
-**Version 2 (280 bytes, was 312).** The code uses a few routines of the system ROM, byte for byte the same in A01, A03 and A04, never inside a bit loop (the 4800 bps timing is unchanged):
+**Version 2 (262 bytes, was 312).** The code uses a few routines of the system ROM, byte for byte the same in A01, A03 and A04, never inside a bit loop (the 4800 bps timing is unchanged):
 `VEJ (CC)` / `VEJ (CA)` read and write the program pointers (also the "edit start" `&7869`, as `NEW` does), `DEL_DIM_VAR_1` (`&D09C`) deletes `DIM` variables when the loaded program reaches them,
-`VMJ (A6)` polls the BREAK key (flag `&F00B` bit 1) while LOAD waits. BREAK with nothing received gives X = 3 and leaves the program untouched; in a pause inside a file it gives X = 2 and an empty memory.
-While the characters follow one another directly the key is not polled, only while LOAD waits for the file and in pauses longer than about 7 ms. The checksums are summed while sending / receiving (no second pass over the program).
+The checksums are summed while sending / receiving (no second pass over the program).
 The file format is unchanged.
 
 ## Files
@@ -61,7 +60,7 @@ The file format is unchanged.
 | `asm/uart1500_sl.asm` | the source (LH5801) of LOAD and SAVE |
 | `tools/lh5801asm.py`, `tools/build_sl1500.py` | a small LH5801 assembler and the installer builder (`python3 tools/build_sl1500.py pc1500` / `pc1500a`) |
 | `tools/pc1500_bas2wav.py` | BASIC text to a tape recording (WAV) for `CLOAD`: `python3 tools/pc1500_bas2wav.py Basic/sl1500_pc1500a.txt wav/sl1500_pc1500a.wav SL1500A` (44.1 kHz, 8 bit, 8 s leader tone, about 2.5 minutes) |
-| `tools/verify_sl1500.py` | simulator test of SAVE, LOAD, BREAK, the ROM routines and the installers (about 90 s, Python 3 only); with `PC1500_ROM_DIR=<folder with a01 a03 a04>` it also compares the ROM bytes with the listings |
+| `tools/verify_sl1500.py` | simulator test of SAVE, LOAD, the ROM routines and the installers (about 90 s, Python 3 only); with `PC1500_ROM_DIR=<folder with a01 a03 a04>` it also compares the ROM bytes with the listings |
 
 ## Archive
 
