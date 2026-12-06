@@ -15,7 +15,7 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
 | Configuration | `NEW` after `NEW0` | LOAD | SAVE |
 |---|---|---|---|
 | PC-1500A, bare or with a RAM module | not needed | `CALL &7C10` | `CALL &7D00` |
-| bare PC-1500 | not enough RAM for the installer | - | - |
+| PC-1500 bare | not enough RAM for the installer | - | - |
 | PC-1500 with CE-161 16 KB / 32 KB RAM from `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
 | PC-1500 with other RAM modules<br>(RAM start = `PEEK &7863` * 256) | RAM start + `&300` | RAM start + `&100` | RAM start + `&200` |
 
