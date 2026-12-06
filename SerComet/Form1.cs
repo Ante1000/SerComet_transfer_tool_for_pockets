@@ -489,7 +489,7 @@ namespace UartSlTest
             tips.SetToolTip(radioX07, "Canon X07 (inverted TTL-UART logic: an inverting converter is needed, see Info).");
             tips.SetToolTip(radioTrs, "TRS-80 model 100, NEC-8201.");
             tips.SetToolTip(radioUart, "Other computers with UART interface TTL or RS-232.");
-            tips.SetToolTip(radioSoft, "Software UART in the Sharp (machine-language Saver/Loader), binary .img files. PC-1600: Saver/Loader V5, 9600 baud, a 3 ms pause after every program line (fixed); PC-1500: 4800 baud.");
+            tips.SetToolTip(radioSoft, "Transfer mode in which a small machine-language program (resistant to erasing) is installed in the PC-1500 / PC-1600, and the pocket computer is connected to the Windows PC by wires to the side connector, which allows fast and convenient transfer.");
             tips.SetToolTip(radioRs, "Classic RS-232 text transfer, like a terminal program. The baud rate is selectable.");
             tips.SetToolTip(radioSio, "TTL-UART SIO text transfer through the 15-pin connector. The baud rate is selectable.");
             tips.SetToolTip(comboBaud, "Baud rate (8N1). Fixed and greyed out for Software Serial, selectable for the text modes.");
