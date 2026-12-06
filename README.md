@@ -5,7 +5,7 @@
 **Serial file transfer program for pocket computers.** A small Windows program that sends and receives BASIC programs
 between a PC and a pocket computer through a serial port (a USB-UART or USB-RS232 adapter). It also features a built-in BASIC tokenizer / detokenizer,
 a program editor, a BASIC checker and repair tool, a renumber utility, a compare tool, a terminal and a log. It can also convert BASIC files to audio files (WAV)
-for transferring programs to pocket computers through their tape (audio) connectors.
+for transferring programs to pocket computers through their tape (audio) connectors.<br>
 For the Sharp PC-1500 and PC-1600 it provides a simple and reliable way of transferring files through a software serial port (instead of the tape).
 
 Free for personal, non-commercial and educational use ([PolyForm Noncommercial License 1.0.0](LICENSE.md)).
