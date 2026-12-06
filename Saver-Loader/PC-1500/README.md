@@ -5,7 +5,7 @@ The routines work directly in the program memory. This saver/loader works with t
 
 ## How to use
 
-1. Load the installer: tape recording `wav/sl1500_pc1500a.wav` (**PC-1500A**, tape name `SL1500A`) or `wav/sl1500_pc1500.wav` (**PC-1500 with a RAM module**, tape name `SL1500`) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
+1. Load the installer: tape recording `wav/sl1500_pc1500a.wav` (**for PC-1500A**) or `wav/sl1500_pc1500.wav` (**for PC-1500 with a RAM module**) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
    - **PC-1500A:** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM: **LOAD `CALL &7C10`, SAVE `CALL &7D00`**. No `NEW &nnnn` is needed, the code survives `NEW` and `NEW0`.
    - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.
 
@@ -14,9 +14,9 @@ The routines work directly in the program memory. This saver/loader works with t
      | CE-161 16 KB / 32 KB RAM from `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
      | other modules (RAM start = `PEEK &7863` * 256) | RAM start + `&300` | RAM start + `&100` | RAM start + `&200` |
 
-2. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
-3. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
-4. In SerComet select the PC-1500 target and the COM port. The transfer uses fixed settings (4800 bps, 8N1).
+3. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
+4. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
+5. In SerComet select the PC-1500 target and the COM port. The transfer uses fixed settings (4800 bps, 8N1).
    - **Save** (Sharp to PC): `CALL&nnnn`(address according to the above table), then SerComet automatically receives the file.
    - **Load** (PC to Sharp): `NEW`,then `CALL&nnnn`(address according to the above table), then Send in SerComet within 30 s. The BREAK key ends the waiting.
 
