@@ -14,10 +14,11 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
 
 | Configuration | `NEW` after `NEW0` | LOAD | SAVE |
 |---|---|---|---|
-| bare PC-1500 | not enough RAM for the installer | - | - |
+| PC-1500A, bare or with a RAM module | not needed | `CALL &7C10` | `CALL &7D00` |
+| PC-1500 bare | not enough RAM for the installer | - | - |
 | PC-1500 with CE-161 16 KB / 32 KB RAM from `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
 | PC-1500 with other RAM modules<br>(RAM start = `PEEK &7863` * 256) | RAM start + `&300` | RAM start + `&100` | RAM start + `&200` |
-| PC-1500A, bare or with a RAM module | not needed | `CALL &7C10` | `CALL &7D00` |
+
 
 3. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
 4. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
