@@ -1,4 +1,4 @@
-# Saver/Loader for the Sharp PC-1500 and PC-1500A, working together with SerComet transfer tool
+# Saver/Loader for the Sharp PC-1500 and PC-1500A,<br>working together with SerComet transfer tool
 
 Fast and convenient LOAD and SAVE of BASIC programs on the Sharp PC-1500(A) through the software UART, instead of a cassette recorder or the audio in/out of a PC.
 The routines work directly in the program memory. This saver/loader works with the SerComet transfer software (also in this repository).
@@ -7,7 +7,7 @@ The routines work directly in the program memory. This saver/loader works with t
 
 1. Load the installer: tape recording `wav/sl1500_pc1500a.wav` (**for PC-1500A**) or `wav/sl1500_pc1500.wav` (**for PC-1500 with a RAM module**) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
    - **PC-1500A (bare or with a RAM module):** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM.<br>
-**LOAD `CALL &7C10`, SAVE `CALL &7D00`**. <br>
+LOAD: `CALL &7C10`, SAVE: `CALL &7D00`**. <br>
 No `NEW &nnnn` is needed, the code survives `NEW` and `NEW0`.
    - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. <br>
    The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.
