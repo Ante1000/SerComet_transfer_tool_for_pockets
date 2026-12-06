@@ -10,12 +10,20 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
    - **PC-1500A (bare or with a RAM module):** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM.<br>
 No `NEW &nnnn` is needed. 
    - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. <br>
-   The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.
+   The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.<br>
 
-     | RAM module | `NEW` after `NEW0` | LOAD | SAVE |
-     |---|---|---|---|
-     | CE-161 16 KB / 32 KB RAM from `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
-     | other modules (RAM start = `PEEK &7863` * 256) | RAM start + `&300` | RAM start + `&100` | RAM start + `&200` |
+ | Configuration | `NEW` after `NEW0` | LOAD | SAVE |
+ |---|---|---|---|
+ | bare PC-1500 | noth enough RAM to run the installet 
+ or with other RAM modules  | `NEW &300` | `CALL &0100` | `CALL &0200` |
+ | PC-1500 with CE-161 16 KB RAM 
+ or with other RAM modules  | `NEW &300` | `CALL &0100` | `CALL &0200` |
+  | bare PC-1500  `NEW &300` | `CALL &0100` | `CALL &0200` |
+ | PC-1500A with CE-161 16 KB RAM 
+ or with other RAM modules  | `NEW &300` | `CALL &0100` | `CALL &0200` |
+   LOAD: `CALL &7C10`, SAVE: `CALL &7D00`. <br>
+ | CE-161 16 KB / 32 KB RAM from `&0000` | `NEW &300` | `CALL &0100` | `CALL &0200` |
+ | other modules (RAM start = `PEEK &7863` * 256) | RAM start + `&300` | RAM start + `&100` | RAM start + `&200` |
 
 3. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
 4. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
