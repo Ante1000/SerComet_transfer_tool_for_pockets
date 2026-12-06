@@ -10,7 +10,6 @@
 ; CALL SAVE,X sends the program (X = 1 when done). CALL LOAD,X waits up to 30 s for a file, stores it from the start of the
 ; program, puts the end marker FFH after the last line and sets the end pointer:
 ; X = 1 ok, 2 checksum error, 3 nothing received, 4 does not fit. After an error 2 or 4 the memory is left empty (as after NEW).
-; (A test of the BREAK key, VMJ (A6) = BII #(&F00B),2, did not work on a real PC-1500 and was removed.)
 ; Type NEW before LOAD (an old program would stay behind the received one only as garbage; NEW also clears the variables).
 ; Without a variable (CALL LOAD) it works too. The code has no buffers and no internal absolute addresses: it can be placed anywhere.
 ; ROM routines used (identical in A01, A03, A04; reached with the VEJ / SJP of the ROM, never inside a bit loop):

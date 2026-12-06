@@ -6,7 +6,7 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
 
 ## How to use
 
-1. Load the installer: tape recording `wav/sl1500_pc1500a.wav` (**for PC-1500A**) or `wav/sl1500_pc1500.wav` (**for PC-1500 with a RAM module**) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
+1. Load the installer: tape recording `wav/sl_pc1500a.wav` (**for PC-1500A**) or `wav/sl_pc1500.wav` (**for PC-1500 with a RAM module**) with `CLOAD`, or type in `Basic/sl1500_pc1500a.txt` / `Basic/sl1500_pc1500.txt`.
    - **PC-1500A (bare or with a RAM module):** `NEW0`, load the installer, `RUN`. The code goes to the machine language RAM; no `NEW &nnnn` is needed.
    - **PC-1500 with a RAM module:** in PRO mode `NEW0`, then `NEW &nnnn` (see the table), load the installer, `RUN`. The code goes to the program RAM, so **after every `NEW0` the command `NEW &nnnn` is needed again**. The installer prints the values for your machine.
 
@@ -56,11 +56,11 @@ The file format is unchanged.
 
 | File | Contents |
 |---|---|
-| `Basic/sl1500_pc1500a.txt`, `wav/sl1500_pc1500a.wav` | installer for the **PC-1500A** (code in the machine language RAM). Tape name `SL1500A` |
-| `Basic/sl1500_pc1500.txt`, `wav/sl1500_pc1500.wav` | installer for the **PC-1500** with a RAM module (nothing to choose, the RAM is read from the machine). Tape name `SL1500` |
+| `Basic/sl1500_pc1500a.txt`, `wav/sl_pc1500a.wav` | installer for the **PC-1500A** (code in the machine language RAM). Tape name `SL1500A` |
+| `Basic/sl1500_pc1500.txt`, `wav/sl_pc1500.wav` | installer for the **PC-1500** with a RAM module (nothing to choose, the RAM is read from the machine). Tape name `SL1500` |
 | `asm/uart1500_sl.asm` | the source (LH5801) of LOAD and SAVE |
 | `tools/lh5801asm.py`, `tools/build_sl1500.py` | a small LH5801 assembler and the installer builder (`python3 tools/build_sl1500.py pc1500` / `pc1500a`) |
-| `tools/pc1500_bas2wav.py` | BASIC text to a tape recording (WAV) for `CLOAD`: `python3 tools/pc1500_bas2wav.py Basic/sl1500_pc1500a.txt wav/sl1500_pc1500a.wav SL1500A` (44.1 kHz, 8 bit, 8 s leader tone, about 2.5 minutes) |
+| `tools/pc1500_bas2wav.py` | BASIC text to a tape recording (WAV) for `CLOAD`: `python3 tools/pc1500_bas2wav.py Basic/sl1500_pc1500a.txt wav/sl_pc1500a.wav SL1500A` (44.1 kHz, 8 bit, 8 s leader tone, about 2.5 minutes) |
 | `tools/verify_sl1500.py` | simulator test of SAVE, LOAD, the ROM routines and the installers (about 90 s, Python 3 only); with `PC1500_ROM_DIR=<folder with a01 a03 a04>` it also compares the ROM bytes with the listings |
 
 ## Archive
