@@ -18,8 +18,8 @@ The routines work directly in the program memory. This saver/loader works with t
 2. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
 3. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
 4. In SerComet select the PC-1500 target and the COM port. The transfer uses fixed settings (4800 bps, 8N1).
-   - **Save** (Sharp to PC): `CALL` SAVE in RUN mode. 
-   - **Load** (PC to Sharp): `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. **The BREAK key ends the waiting.**
+   - **Save** (Sharp to PC): `CALL` SAVE in RUN mode, then Receive in SerComet.
+   - **Load** (PC to Sharp): `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. The BREAK key ends the waiting.
 
 ![PC-1500A connected to the FTDI cable and SerComet](../../img/connection1_pc1500_ftdi_sercomet.png)
 
@@ -33,10 +33,8 @@ from the top of the RAM (`&7899/9A`, `&5800` after `NEW0`), so the top of the pr
 The installer checks that `&7FFF` is a RAM of its own (on a PC-1500 without A it stops with `NO ML RAM AT &7C00`),
 POKEs 280 bytes and reads every byte back (`ML RAM WRITE ERROR`). The code is lost with `ALL RESET` or when the batteries are out (keep the tape). The memory for BASIC programs is not reduced.
 
-*Parameters possible with commands:*
- - **Save** (Sharp to PC): `CALL` SAVE in RUN mode. `X=0 : CALL &7D00,X` gives X = 1 when done.
-   - **Load** (PC to Sharp): `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. **The BREAK key ends the waiting.**
-     `X=0 : CALL &7C10,X`: 1 = loaded, 2 = checksum error, 3 = nothing received (or BREAK), 4 = does not fit; after 2 or 4 the memory is left empty.
+**Result code.** With a variable, `X=0 : CALL &7D00,X` (SAVE) gives X = 1 when done; `X=0 : CALL &7C10,X` (LOAD) gives 1 = loaded, 2 = checksum error,
+3 = nothing received (or BREAK), 4 = does not fit; after 2 or 4 the memory is left empty. (The addresses are those of the PC-1500A; for a module see the table.)
 
 **PC-1500 with a RAM module** (CE-151 4 KB, CE-155 / CE-159 8 KB, CE-161 / CE-163 16 KB or 32 KB). The installer reads the start and the top of the RAM (`PEEK &7863`, `PEEK &7864`) and stops with `NEED RAM MODULE`
 when the RAM is smaller than 4 KB. **LOAD is at RAM start + `&100`, SAVE at + `&200`, the BASIC from + `&300`.** `NEW0` puts the start of the BASIC to RAM start + `&C5`, where the first lines
@@ -44,11 +42,11 @@ would overwrite the code, hence the `NEW &nnnn` (and not the `NEW 256` of the CE
 The BASIC variables are allocated from the top of the RAM downwards, the code is below the BASIC program, so neither can reach it. The code is lost by `NEW0` followed by a program (without `NEW &nnnn`),
 by `NEW 256`, by a faulty `POKE` and when the batteries are out.
 
-**From the Version 2 (280 bytes, was 312)** the code uses a few routines of the system ROM, byte for byte the same in A01, A03 and A04, never inside a bit loop (the 4800 bps timing is unchanged):
+**Version 2 (280 bytes, was 312).** The code uses a few routines of the system ROM, byte for byte the same in A01, A03 and A04, never inside a bit loop (the 4800 bps timing is unchanged):
 `VEJ (CC)` / `VEJ (CA)` read and write the program pointers (also the "edit start" `&7869`, as `NEW` does), `DEL_DIM_VAR_1` (`&D09C`) deletes `DIM` variables when the loaded program reaches them,
 `VMJ (A6)` polls the BREAK key (flag `&F00B` bit 1) while LOAD waits. BREAK with nothing received gives X = 3 and leaves the program untouched; in a pause inside a file it gives X = 2 and an empty memory.
 While the characters follow one another directly the key is not polled, only while LOAD waits for the file and in pauses longer than about 7 ms. The checksums are summed while sending / receiving (no second pass over the program).
-The file format is unchanged. 
+The file format is unchanged.
 
 ## Files
 
