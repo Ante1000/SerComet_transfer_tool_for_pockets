@@ -18,8 +18,8 @@ The routines work directly in the program memory. This saver/loader works with t
 2. `RUN` the installer, answer the RX port (ENTER = PB2, `0` = PB0). It shows the CALL addresses for SAVE (PC-1500(A) to Windows PC) and LOAD (Windows PC to the pocket computer).
 3. Switch the Sharp off and connect the 60-pin connector to an FTDI adapter (it makes a COM port in Windows, visible in SerComet) as in the picture. A direct connection or a 1 mm double-row pin header can be used.
 4. In SerComet select the PC-1500 target and the COM port. The transfer uses fixed settings (4800 bps, 8N1).
-   - **Save** (Sharp to PC): `CALL` SAVE in RUN mode, then Receive in SerComet.
-   - **Load** (PC to Sharp): `NEW`, `CALL` LOAD, then Send in SerComet within 30 s. The BREAK key ends the waiting.
+   - **Save** (Sharp to PC): `CALL&nnnn`(address according to the above table), then SerComet automatically receives the file.
+   - **Load** (PC to Sharp): `NEW`,then `CALL&nnnn`(address according to the above table), then Send in SerComet within 30 s. The BREAK key ends the waiting.
 
 ![PC-1500A connected to the FTDI cable and SerComet](../../img/connection1_pc1500_ftdi_sercomet.png)
 
