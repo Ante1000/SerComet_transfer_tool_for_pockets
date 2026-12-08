@@ -5,7 +5,7 @@
 **Serial file transfer program for pocket computers.** A small Windows program that sends and receives BASIC programs
 between a PC and a pocket computer through a serial port (a USB-UART or USB-RS232 adapter). It also features a built-in BASIC tokenizer / detokenizer,
 a program editor, a BASIC checker and repair tool, a renumber utility, a compare tool, a terminal and a log. It can also convert BASIC files to audio files (WAV)
-for transferring programs to pocket computers through their tape (audio) connectors.
+for transferring programs to pocket computers through their tape (audio) connectors.<br>
 For the Sharp PC-1500 and PC-1600 it provides a simple and reliable way of transferring files through a software serial port (instead of the tape).
 
 Free for personal, non-commercial and educational use ([PolyForm Noncommercial License 1.0.0](LICENSE.md)).
@@ -17,7 +17,7 @@ If SerComet saves you time and you like it, click please the picture to buy the 
 ## What it does
 
 - **Send and receive BASIC programs with just one click** through a UART (serial) cable with many models of pocket computers (Sharp, Casio, Canon, TRS-80 / NEC and others).
-- **Software serial port for the Sharp PC-1500(A) and PC-1600**: a fast and convenient way of transferring files. No hardware modification is needed; you only load a machine-language program into a special part of the memory, which then communicates with the PC in the UART standard.
+- **Software serial port for the Sharp PC-1500(A) and PC-1600**: a fast and convenient way of transferring files. No hardware modification is needed; you only load a machine-language program into a special part of the memory, which then communicates with the PC in the UART standard. This tiny program survives NEW0 and reset!
 - **View, Edit, Delete, Rename, Check Basic, Repair, Renumber, Remove REM, Convert**: practical functions for handling BASIC programs.
 - **Check Basic**: a basic check of a listing for a chosen machine (line numbers, repeated numbers, GOTO / GOSUB targets, characters, line length, quotation marks and parentheses, keywords, FOR / NEXT, the program size against the free memory of the computer ...). The rules follow the chosen machine model.
 - **Edit / Repair**: a small editor for BASIC text with a **Repair** for the rules of the chosen machine: empty lines, bad REM lines, incorrect colons (after the line number, doubled, at the end of a line), characters that are not allowed, lines without a number, too long lines, lowercase letters in commands, sorting and repeated line numbers.
@@ -40,9 +40,9 @@ If SerComet saves you time and you like it, click please the picture to buy the 
 | Folder | Contents |
 |---|---|
 | [`SerComet/`](SerComet) | The Windows program: C# WinForms source (.NET Framework 4.7.2): `Form1.cs`, `Form1.Designer.cs`, `Program.cs`, `SerComet.ico` |
-| [`Saver-Loader/PC-1500/`](Saver-Loader/PC-1500) | **Software UART = Saver/Loader for the PC-1500(A)**: LOAD and SAVE of BASIC programs through the software UART, 4800 bps: LH5801 source, BASIC installers for the PC-1500 with a RAM module and for the PC-1500A (the code survives `NEW0`), tape recordings (WAV), simulator test |
-| [`Saver-Loader/PC-1600/`](Saver-Loader/PC-1600) | **Saver/Loader for the PC-1600**: Z-80 source, BASIC installer (1200 to 19200 bps), emulator test, test programs |
-| [`Arduino_X07_bridge/`](Arduino_X07_bridge) | Arduino Pro Mini sketch: the inverting bridge between the Canon X07 and the PC |
+| [`Saver-Loader/PC-1500/`](Saver-Loader/PC-1500) | **Software Serial port (UART) = Saver/Loader for the PC-1500(A)**: LOAD and SAVE of BASIC programs through the software UART, 4800 bps: LH5801 source, BASIC installers for the PC-1500 with a RAM module and for the PC-1500A (the code survives `NEW0`), tape recordings (WAV), simulator test |
+| [`Saver-Loader/PC-1600/`](Saver-Loader/PC-1600) | **Software Serial port (UART) = Saver/Loader for the PC-1600**: Z-80 source, BASIC installer (1200 to 19200 bps), emulator test, test programs |
+| [`Arduino_X07_bridge/`](Arduino_X07_bridge) | Arduino Pro Mini / Nano sketch: the inverting bridge between the Canon X07 and the PC |
 | [`SerComet/archive/`](SerComet/archive) | Source of earlier versions of SerComet (v1.5, v1.6 before the Canon X07) |
 | [`img/`](img) | Pictures |
 
@@ -51,10 +51,9 @@ The Software UART Saver/Loaders are small machine-language routines that a short
 [UART7.3 for the PC-1500](https://github.com/Ante1000/Sharp_PC-1500_Software_UART) and
 [UART1600 for the PC-1600](https://github.com/Ante1000/Sharp_PC-1600_Software_UART).
 
-## Building the program
+## Installing the program
 
-Create a Windows Forms project in Visual Studio (.NET Framework 4.7.2), add the files of [`SerComet/`](SerComet) and build. There is nothing else to install.
-The settings are kept in `settings.ini` (next to the program, or in `%AppData%\SerComet`).
+The latest release is available in the **Releases** section (on the right), in both installer and portable versions.
 
 ## Author
 
