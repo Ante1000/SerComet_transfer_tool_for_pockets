@@ -12,7 +12,7 @@ The code survives `NEW`, `NEW0`, and Reset (but not full-Reset or battery remova
 
 2. Addresses:
 
-| Configuration | `NEW` after `NEW0` | LOAD | SAVE |
+| Configuration | `NEW&nnnn` after `NEW0` | LOAD | SAVE |
 |---|---|---|---|
 | PC-1500A, bare or with a RAM module | not needed | `CALL &7C10` | `CALL &7D00` |
 | PC-1500 bare | not enough RAM for the installer | - | - |
